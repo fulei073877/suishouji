@@ -496,7 +496,7 @@
       '  <div class="sj-modal-body">',
       '    <section class="sj-tabpage sj-on" data-tab="profile">',
       '      <div class="sj-field"><label>显示称呼（面板左上角显示的名字）</label><input id="sj-set-name" type="text" maxlength="24" placeholder="比如 拾光 / FuLei"></div>',
-      '      <div class="sj-set-hint">留空就显示“已登录 · 已同步”。</div>',
+      '      <div class="sj-set-hint">留空就只显示一句问候语（早上好、下午好等）。</div>',
       '      <button class="sj-btn sj-primary" id="sj-set-name-save">保存称呼</button>',
       '    </section>',
       '    <section class="sj-tabpage" data-tab="pass">',
@@ -1340,10 +1340,24 @@
     refreshSettings();
   }
 
+  // 按时辰给一句问候，跨了时间段再打开面板会自己更新
+  function greeting(d) {
+    var h = (d || new Date()).getHours();
+    if (h < 5) return '夜深了';
+    if (h < 9) return '早上好';
+    if (h < 11) return '上午好';
+    if (h < 13) return '中午好';
+    if (h < 18) return '下午好';
+    if (h < 23) return '晚上好';
+    return '夜深了';
+  }
+
   function setUserLabel(name) {
     if (typeof name === 'string') state.displayName = name;
     var n = state.displayName || '';
-    els['sj-user-label'].textContent = n ? n + ' · 已同步' : '已登录 · 已同步';
+    var hi = greeting();
+    els['sj-user-label'].textContent = n ? hi + '，' + n : hi;
+    els['sj-user-label'].title = n ? hi + '，' + n : hi;
   }
 
   function loadProfile() {
@@ -1469,6 +1483,7 @@
     els['sj-note-mask'].classList.add('sj-open');
     els['sj-note-panel'].classList.add('sj-open');
     requestAnimationFrame(function () { els['sj-note-panel'].classList.add('sj-in'); });
+    if (state.token) setUserLabel();   // 每次打开按现在的时辰刷新问候语
     if (!state.notes.length) loadNotes().then(function () {
       if (!state.currentId) {
         if (state.notes.length) selectNote(state.notes[0].id);
