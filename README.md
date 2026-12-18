@@ -1,6 +1,6 @@
-# 拾光随手记 · Sun-Panel 挂件（复刻版）
+# 拾光随手记 · Sun-Panel 挂件
 
-复刻原「Sun-Panel-Helper 随手记」的完整功能，但把**笔记存在自己的服务器上**，前端是一段注入脚本，可以直接挂到 Sun-Panel 首页（或任何页面）。
+把**笔记存在自己的服务器上**，前端是一段注入脚本，可以直接挂到 Sun-Panel 首页（或任何页面）。
 
 - 悬浮按钮 → 玻璃面板，左边笔记列表（可一键收起，状态会记住）、右边编辑区
 - **一排功能按钮**：标题、粗体、斜体、删除线、列表、编号、待办、引用、插图、链接、表格、代码、表情、提示/警告框、注释、分割线、清除样式 —— 点按钮就帮你写 Markdown，不用记语法
@@ -58,64 +58,110 @@ node server.js
 
 > 别直接双击 `client/index.html` 用 `file://` 打开：页面能显示，但它的数据和登录状态跟 `http://127.0.0.1:8099` 不是同一份（浏览器按来源隔离存储），看到的是空笔记列表、未登录状态。要正常用就访问上面的 http 地址。
 
-## 二、Docker 部署（完整步骤）
+## 二、飞牛 NAS（fnOS）用 Docker 部署
 
-需要：Linux 服务器（1 核 512M 就够跑）、Docker 20+ 与 `docker compose` 插件（`docker compose version` 能出版本号即可）。
+下面这套是按飞牛 NAS 的图形界面写的，全程不用敲命令。其它 Linux 主机看本节末尾的「通用 Docker」两行。
 
-**第 1 步：把代码放到服务器上**
+**准备**：飞牛应用中心里装好 **Docker** 应用，并且能进它的管理界面。
 
-```bash
-cd /opt
-git clone https://github.com/你的账号/suishouji.git
-cd suishouji
-```
+**第 1 步：建项目目录，把源码放进去**
 
-不方便用 git 也可以直接把整个目录 scp 上去，效果一样。
+打开飞牛「文件管理」→ 进 `docker` 文件夹 → 新建文件夹 `suishouji`。
 
-**第 2 步：起容器**
+这个文件夹的完整路径一般是 `/vol1/1000/docker/suishouji`（`1000` 是你的用户 ID；右键文件夹 → 详细信息 → 复制原始路径，能拿到准确值）。
 
-```bash
-docker compose up -d --build
-```
+然后把这个仓库的源码放进该文件夹，深度保证「`suishouji` 目录下直接就是 `docker-compose.yml`、`server/`、`client/`」，不要多套一层 `suishouji-main/`。
 
-第一次会拉 `node:20-alpine` 并构建镜像（约 1 分钟）。国内拉镜像慢的话，先在 `/etc/docker/daemon.json` 配好镜像加速再执行。
-
-**第 3 步：设访问密码**
-
-浏览器打开 `http://服务器IP:8099`，第一次会自动弹引导，**只要填一个访问密码**（长度随意，别忘就行），点「完成初始化」即自动登录。密码之后能在面板右上角齿轮 →「密码」页改。
-
-**第 4 步：确认状态**
+- 下载 ZIP 解压后整包上传，也可以；
+- 会用 SSH 的话更省事：
 
 ```bash
-docker compose ps                        # suishouji 应该是 Up
-docker compose logs -f suishouji         # 看启动日志，Ctrl+C 退出
-curl http://127.0.0.1:8099/api/health    # 返回 {"ok":true,...} 就通了
+cd /vol1/1000/docker
+git clone https://github.com/fulei073877/suishouji.git
 ```
 
-**数据在哪、怎么备份**
+**第 2 步：在 Docker 里新增 Compose 项目**
 
-| 宿主机目录 | 容器内 | 内容 |
+1. 打开 **Docker** 应用 → 左侧 **Compose** → 右上角 **新增项目**。
+2. **项目名称**填 `suishouji`。
+3. **路径**选第 1 步那个目录 `/vol1/1000/docker/suishouji`。
+4. 因为目录里已经有 `docker-compose.yml`，会弹「所选择的路径已包含 docker-compose 配置文件」，点 **确定** 用现有配置就行。
+5. 勾上 **创建项目后立即启动**，点 **完成**。
+
+如果路径里没有 compose 文件（或你想手改），来源选 **创建 docker-compose.yml**，把下面整段贴进去，**只改卷那一行的路径**：
+
+```yaml
+services:
+  suishouji:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: suishouji:1.1.0
+    container_name: suishouji
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    environment:
+      TZ: "Asia/Shanghai"
+      DEFAULT_USER: "admin"
+      SINGLE_USER: "admin"
+      ALLOW_ORIGINS: "*"
+      TOKEN_TTL: "604800"
+      DATA_DIR: "/data"
+    volumes:
+      - /vol1/1000/docker/suishouji/data:/data
+```
+
+两个要点：
+
+- `build: context: .` 的含义是「用当前项目目录里的源码构建镜像」，所以**源码必须和 compose 在同一个目录**；只传一个 yml 上来会报找不到 `server/Dockerfile`。
+- 卷建议写绝对路径（上面这种），也可以用相对路径 `./data:/data`，效果一样，都落在项目目录下。
+
+**第 3 步：等它构建完**
+
+第一次会拉 `node:20-alpine` 再构建，1～3 分钟。项目列表里状态变成 **运行中** 就好了；点「日志」能看到 `suishouji listening on :8099`。
+
+国内拉镜像慢，去 Docker 应用的「镜像仓库 / 设置」里配个加速地址再来。
+
+**第 4 步：设访问密码**
+
+浏览器打开 `http://NAS的IP:8099`（比如 `http://192.168.1.10:8099`）。第一次会自动弹引导，**只填一个访问密码**，长度随意，别忘就行；点「完成初始化」即自动登录。之后改密码在面板右上角齿轮 →「密码」页。
+
+**第 5 步：数据在哪、怎么备份**
+
+| NAS 上的目录 | 容器内 | 内容 |
 | --- | --- | --- |
-| `./data` | `/data` | `notes.json`（全部笔记）、`users.json`、`config.json`、`secret.key`、`uploads/`（上传的图片） |
+| `/vol1/1000/docker/suishouji/data` | `/data` | `notes.json`（全部笔记）、`users.json`、`config.json`、`secret.key`、`uploads/`（上传的图片） |
 
-备份就是把整个 `./data` 打一个包；换服务器时把 `./data` 拷到新机器同位置，`docker compose up -d` 起来即恢复，登录状态都不会丢。
+- 备份：飞牛「备份」里把这个 `data` 文件夹加进计划任务，或者直接打包下载。
+- 恢复/搬家：把 `data` 拷到新机器同一位置，容器起来就能登，笔记和图片都在，连登录状态都不丢。
 
 **升级 / 改代码**
 
-```bash
-git pull
-docker compose up -d --build      # 只重建随手记，数据不动
-```
+新源码覆盖到 `/vol1/1000/docker/suishouji`（SSH 的话 `cd` 进去 `git pull`）→ 回到 Docker → Compose → 该项目右侧 **重新构建**（有的版本叫「构建」）→ 完成后自动重启，`data` 不动。
 
 **常见问题**
 
 | 现象 | 处理 |
 | --- | --- |
-| `port is already allocated` | 8099 被占用，改 `docker-compose.yml` 里的端口映射或停掉占用的程序 |
-| 打开页面没弹引导、直接进面板 | 之前初始化过，`data/config.json` 里有 `initialized` 标记；想重来就删掉 `./data` 再起 |
-| 忘记密码 | `docker compose exec suishouji node adduser.js admin 新密码`，然后 `docker compose restart suishouji` |
-| 上传图片 413 | 反代（nginx）默认 1M 限制，加 `client_max_body_size 8m;` |
-| 容器起来但数据没了 | 卷没挂上，检查 `./data` 是否被 `docker compose down -v` 之类清掉 |
+| 构建失败，提示 `Dockerfile` 找不到 | 源码层级不对，确认 `suishouji/` 下就是 `server/Dockerfile`，不是 `suishouji/suishouji-main/server/...` |
+| 项目起不来，日志说端口被占用 | 8099 被别的容器占了，把 ports 改成 `"18099:8099"`，之后用 `http://NAS的IP:18099` 访问 |
+| 页面一直转圈 / 打不开 | 先看容器是不是「运行中」，再在 NAS 终端里 `curl http://127.0.0.1:8099/api/health`，返回 `{"ok":true...}` 说明服务没问题，是端口或防火墙的事 |
+| 忘记密码 | Docker → 容器 → `suishouji` → 终端，执行 `node adduser.js admin 新密码`，然后重启容器 |
+| 打开页面没弹引导、直接进面板 | 之前初始化过（`data/config.json` 里有 `initialized` 标记）；想重来就清空 `data` 再启动 |
+| 打工时提示跨域 / 403 | compose 里的 `ALLOW_ORIGINS` 没包含页面所在域名，改成 `https://dh.073877.xyz` 这类具体来源，重启容器 |
+| 上传图片 413 | 前面加了反代的话，给它加 `client_max_body_size 8m;` |
+
+**想用域名 + HTTPS**：用 NPM、1Panel 或 nginx 反代到 `127.0.0.1:8099` 即可；随手记单独用子域名时，`ALLOW_ORIGINS` 要写导航站的来源（跨域那部分在第三节「情况二」）。
+
+**通用 Docker（非飞牛）**
+
+```bash
+git clone https://github.com/fulei073877/suishouji.git && cd suishouji
+docker compose up -d --build
+```
+
+之后同样访问 `http://服务器IP:8099` 设密码；`docker compose logs -f suishouji` 看日志，`docker compose ps` 看状态。
 
 **方式 B：裸 Node（不用 Docker）**
 
@@ -304,6 +350,8 @@ git push -u origin main
 ## 十二、和 Sun-Panel 合并部署（一份 compose 管两个容器）
 
 仓库里带了 `docker-compose.sun-panel.yml`：一块把**随手记 + Sun-Panel** 写在一起，一条命令起全套。不需要 Helper，注入用 Sun-Panel 自带的「自定义 JS」就行。
+
+> 飞牛上就把下面的 `/opt/suishouji` 换成 `/vol1/1000/docker/suishouji`，其余不变；这个 yml 也可以直接丢进「Docker → Compose → 新增项目」里用。
 
 **目录长这样**
 
