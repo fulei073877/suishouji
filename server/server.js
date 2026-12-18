@@ -13,7 +13,7 @@
  *   <数据目录>/notes.json    笔记
  *   <数据目录>/users.json    账号（scrypt 加盐）
  *   <数据目录>/config.json   初始化标记、设置时间等
- *   <数据目录>/secret.key    token 签名密钥（删掉等于全体下线）
+ *   <数据目录>/secret.key    token 签名密钥（首次启动自动生成；删掉等于全体下线）
  *
  * 环境变量：
  *   PORT            监听端口，默认 8099
@@ -24,6 +24,7 @@
  *   SINGLE_USER     只填密码登录时比对哪个账号，默认自动（唯一账号）
  *   ALLOW_ORIGINS   允许的前端来源，逗号分隔，默认 *
  *   TOKEN_TTL       token 有效期（秒），默认 7 天
+ *   TOKEN_SECRET    可选：固定 token 签名密钥（不设就首次启动自动生成 secret.key）
  */
 
 const http = require('http');
@@ -91,12 +92,21 @@ function newUser(password) {
 }
 
 function loadSecret() {
+  // 1) 想固定密钥（多实例共用登录态、容器无卷）就设 TOKEN_SECRET
+  const fromEnv = String(process.env.TOKEN_SECRET || '').trim();
+  if (fromEnv.length >= 16) return fromEnv;
+  // 2) 否则读数据目录里的 secret.key
   try {
     const s = fs.readFileSync(secretFile, 'utf8').trim();
     if (s.length >= 32) return s;
-  } catch (e) { /* 还没有 */ }
+  } catch (e) { /* 还没有，下面生成 */ }
+  // 3) 首次启动自动生成，写进数据目录；数据目录只读时退回内存密钥
   const s = crypto.randomBytes(32).toString('hex');
-  fs.writeFileSync(secretFile, s + '\n');
+  try {
+    fs.writeFileSync(secretFile, s + '\n', { mode: 0o600 });
+  } catch (e) {
+    console.warn('[随手记] 写不了 ' + secretFile + '（' + e.code + '），本次用内存密钥：重启后需要重新登录');
+  }
   return s;
 }
 

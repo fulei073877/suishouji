@@ -131,6 +131,8 @@ server {
 - 想指定用哪个账号：环境变量 `SINGLE_USER=admin`。
 - 配了多个账号时：默认会拒绝，需要前端同时传用户名（在 `SunNoteConfig` 里加 `username: 'xxx'`）。
 
+**关于 `secret.key`：不用手动准备。** 第一次启动时服务会自动生成 32 字节随机密钥写到 `<数据目录>/secret.key`，只在服务端用，前端拿不到；仓库里也没有它（`.gitignore` 已排除）。想换密钥就删掉该文件重启；想让多个实例共用登录态、或数据目录不可写时，设环境变量 `TOKEN_SECRET=一串够长的随机字符` 即可。
+
 ```bash
 node server/adduser.js list                  # 看现有账号
 node server/adduser.js fulei 新的密码         # 新增 / 重置密码（重启生效）
@@ -142,7 +144,7 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | `data/notes.json` | 全部笔记，直接备份这个文件就是全量备份 |
 | `data/users.json` | 账号与 scrypt 密码哈希 |
 | `data/config.json` | 初始化标记、密码更新时间 |
-| `data/secret.key` | 登录 token 签名密钥，**删了等于所有人下线** |
+| `data/secret.key` | 登录 token 签名密钥，**首次启动自动生成**；删了等于所有人下线 |
 
 ## 八、接口
 

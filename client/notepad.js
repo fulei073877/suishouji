@@ -160,7 +160,7 @@
     'backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}',
     '#sj-note-mask.sj-open{display:block;}',
     '#sj-note-panel{position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%) scale(.97);',
-    'width:min(1080px,94vw);height:min(720px,88vh);display:none;flex-direction:column;overflow:hidden;',
+    'width:min(1220px,95vw);height:min(820px,90vh);display:none;flex-direction:column;overflow:hidden;',
     'background:var(--sj-bg);color:var(--sj-text);border:1px solid var(--sj-border);border-radius:var(--sj-radius);',
     'box-shadow:var(--sj-shadow);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;',
