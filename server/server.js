@@ -19,7 +19,7 @@
  *   PORT            监听端口，默认 8099
  *   HOST            监听地址，默认 0.0.0.0
  *   DATA_DIR        数据目录，默认 ./data（Docker 里是 /data）
- *   INSTANCE_FILE   旧版指针文件，仅用于兼容老部署的读取，不再写入
+ *   数据目录固定为 DATA_DIR，没有运行时切换入口
  *   DEFAULT_USER    首次初始化时创建的账号名，默认 admin
  *   SINGLE_USER     只填密码登录时比对哪个账号，默认自动（唯一账号）
  *   ALLOW_ORIGINS   允许的前端来源，逗号分隔，默认 *
@@ -35,8 +35,7 @@ const VERSION = '1.1.0';
 const PORT = Number(process.env.PORT || 8099);
 const HOST = process.env.HOST || '0.0.0.0';
 const APP_DIR = __dirname;
-const INSTANCE_FILE = process.env.INSTANCE_FILE || path.join(APP_DIR, 'instance.json');
-const DEFAULT_DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(APP_DIR, 'data'));
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(APP_DIR, 'data'));
 const DEFAULT_USER = process.env.DEFAULT_USER || 'admin';
 const SINGLE_USER = process.env.SINGLE_USER || '';
 const ALLOW_ORIGINS = (process.env.ALLOW_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean);
@@ -48,7 +47,7 @@ const MIN_PASS = 1;   // 不强制最短长度，只要非空
 const MAX_PASS = 1024; // 只是防止被塞超大字符串拖死 scrypt
 const CLIENT_FILE = path.join(APP_DIR, '..', 'client', 'notepad.js');
 
-/* ---------------- 存储位置 ---------------- */
+/* ---------------- 存储位置（固定，不提供运行时切换） ---------------- */
 
 function readJSON(file, fallback) {
   try {
@@ -64,18 +63,7 @@ function writeJSON(file, data) {
   fs.renameSync(tmp, file);
 }
 
-function readInstance() {
-  const inst = readJSON(INSTANCE_FILE, null);
-  return inst && typeof inst === 'object' ? inst : {};
-}
-
-function resolveDataDir() {
-  const inst = readInstance();
-  const raw = typeof inst.dataDir === 'string' && inst.dataDir.trim() ? inst.dataDir.trim() : DEFAULT_DATA_DIR;
-  return path.resolve(APP_DIR, raw);
-}
-
-let dataDir = resolveDataDir();
+let dataDir = DATA_DIR;
 let notesFile, usersFile, secretFile, configFile, uploadsDir;
 
 function setPaths(dir) {
@@ -359,29 +347,6 @@ const server = http.createServer(async (req, res) => {
     return send(res, req, 200, { ok: true, name: 'suishouji', version: VERSION, time: Date.now() });
   }
 
-  // 本地依赖（vditor 编辑器等），不依赖外网 CDN
-  if (pathname.startsWith('/vendor/')) {
-    const vendorRoot = path.resolve(APP_DIR, '..', 'client', 'vendor');
-    const file = path.resolve(vendorRoot, decodeURIComponent(pathname.slice('/vendor/'.length)));
-    if (!file.startsWith(vendorRoot)) return send(res, req, 403, { error: '不允许访问' });
-    fs.stat(file, (err, st) => {
-      if (err || !st.isFile()) return send(res, req, 404, { error: '文件不存在' });
-      const type = {
-        '.js': 'application/javascript; charset=utf-8',
-        '.css': 'text/css; charset=utf-8',
-        '.json': 'application/json; charset=utf-8',
-        '.svg': 'image/svg+xml',
-        '.png': 'image/png',
-        '.woff': 'font/woff',
-        '.woff2': 'font/woff2',
-        '.ttf': 'font/ttf',
-      }[path.extname(file).toLowerCase()] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=604800', ...corsHeaders(req) });
-      fs.createReadStream(file).pipe(res);
-    });
-    return;
-  }
-
   // 笔记里引用的图片：公开读（文件名随机，不好猜），方便 <img> 直接加载
   const upMatch = pathname.match(/^\/api\/uploads\/([\w.-]+)$/);
   if (upMatch && method === 'GET') {
@@ -486,7 +451,6 @@ const server = http.createServer(async (req, res) => {
       initialized: isInitialized(),
       dataDir,
       appDir: APP_DIR,
-      instanceFile: INSTANCE_FILE,
       currentUser: auth.u,
       displayName: users[auth.u].displayName || '',
       users: Object.keys(users),

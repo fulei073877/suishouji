@@ -6,17 +6,18 @@ services:
     image: suishouji:1.1.0
     container_name: suishouji
     restart: unless-stopped
+    # 前面有 nginx 反代时建议改成 "127.0.0.1:8099:8099"，不把端口暴露到公网
     ports:
       - "8099:8099"
     environment:
-      # 首次打开页面会引导设置密码和数据目录，这里不用再填默认密码
-      DEFAULT_USER: "admin"
+      TZ: "Asia/Shanghai"
       # 只填密码登录时比对哪个账号（站点上不显示用户名）
+      DEFAULT_USER: "admin"
       SINGLE_USER: "admin"
       # 允许哪些站点的页面调用接口；上线后收紧成你的导航域名，例如 https://dh.073877.xyz
       ALLOW_ORIGINS: "*"
       TOKEN_TTL: "604800"
-      # 数据目录指针也放进卷里，重建容器不会丢
-      INSTANCE_FILE: "/data/instance.json"
+      # 数据目录固定为 /data（对应下面的卷），页面上不能改
+      DATA_DIR: "/data"
     volumes:
       - ./data:/data

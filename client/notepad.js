@@ -85,7 +85,6 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>',
-    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/>',
     upload: '<path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     download: '<path d="M12 4v12"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -102,11 +101,8 @@
     link: '<path d="M10.5 13.5a3.6 3.6 0 0 0 5.1 0l2.4-2.4a3.6 3.6 0 0 0-5.1-5.1l-1.2 1.2"/><path d="M13.5 10.5a3.6 3.6 0 0 0-5.1 0l-2.4 2.4a3.6 3.6 0 0 0 5.1 5.1l1.2-1.2"/>',
     eye: '<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12Z"/><circle cx="12" cy="12" r="3"/>',
     pencil: '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M13.5 6.5 17.5 10.5"/>',
-    chevron: '<path d="M15 5l-7 7 7 7"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/>',
-    note: '<path d="M19 4H8.6a2.4 2.4 0 0 0-2.4 2.4V20"/>',
     gear: '<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.05-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.05.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a1.9 1.9 0 1 1 0-3.8h.1a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.05a1.9 1.9 0 1 1 2.7-2.7l.05.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.05-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.05a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a1.9 1.9 0 1 1 0 3.8h-.1a1.6 1.6 0 0 0-1.5.83Z"/>',
-    sparkle: '<path d="M12 3.6l1.9 4.8 4.8 1.9-4.8 1.9L12 17l-1.9-4.8L5.3 10.3l4.8-1.9Z"/><path d="M18.4 15.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7Z"/>',
     strike: '<path d="M5 12h14"/><path d="M8.4 8.2A3.2 3.2 0 0 1 11.6 5h1.2a3 3 0 0 1 2.9 2.2"/><path d="M15.6 15.8A3.2 3.2 0 0 1 12.4 19h-1.2a3 3 0 0 1-2.9-2.2"/>',
     image: '<rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2.6"/><circle cx="9" cy="10" r="1.5"/><path d="M4.4 17.6 9.8 12l3.4 3.3 2.4-2.2 4 4"/>',
     table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.4h17M3.5 14.5h17M9.6 4.5v15"/>',
@@ -235,6 +231,18 @@
     '#sj-pop .sj-callout-list button{display:flex;align-items:center;gap:8px;padding:7px 10px;border:0;background:none;',
     'border-radius:8px;cursor:pointer;color:var(--sj-text);font-size:13px;font-family:inherit;text-align:left;}',
     '#sj-pop .sj-callout-list button:hover{background:var(--sj-surface-2);}',
+    '#sj-pop .sj-pop-form{display:flex;flex-direction:column;gap:8px;}',
+    '#sj-pop .sj-pop-form label{font-size:11.5px;color:var(--sj-text-3);margin-bottom:-3px;}',
+    '#sj-pop .sj-pop-form input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--sj-border);',
+    'border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
+    '#sj-pop .sj-pop-form input:focus{border-color:var(--sj-accent);}',
+    '#sj-pop .sj-pop-btn{width:100%;padding:8px 10px;border:1px dashed var(--sj-border);border-radius:8px;background:none;',
+    'color:var(--sj-text-2);font-size:12.5px;font-family:inherit;cursor:pointer;}',
+    '#sj-pop .sj-pop-btn:hover{background:var(--sj-surface-2);color:var(--sj-text);}',
+    '#sj-pop .sj-pop-actions{display:flex;gap:8px;margin-top:2px;}',
+    '#sj-pop .sj-pop-ok{flex:1;padding:8px 10px;border:0;border-radius:8px;background:var(--sj-accent);color:#fff;',
+    'font-size:12.5px;font-family:inherit;cursor:pointer;}',
+    '#sj-pop .sj-pop-ok:hover{filter:brightness(1.06);}',
     '#sj-note-input{flex:1;width:100%;resize:none;border:0;outline:0;background:none;color:var(--sj-text);',
     'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:13.5px;line-height:1.75;padding:6px 0;}',
     '#sj-note-input::placeholder{color:var(--sj-text-3);font-family:inherit;}',
@@ -279,7 +287,10 @@
     '.sj-set-tabs button.sj-on{background:var(--sj-surface-2);color:var(--sj-text);}',
     '.sj-tabpage{display:none;}',
     '.sj-tabpage.sj-on{display:block;}',
-    '.sj-setbox .sj-modal-body{overflow-y:auto;margin:0 -2px;padding:0 2px;flex:1 1 auto;}',
+    '.sj-setbox .sj-modal-body{height:212px;flex:0 0 auto;overflow-y:auto;margin:0 -2px;padding:0 2px;}',
+    '.sj-setbox .sj-field{margin-bottom:6px;gap:4px;}',
+    '.sj-setbox .sj-field input{height:32px;}',
+    '.sj-setbox .sj-set-hint{margin-top:4px;line-height:1.5;}',
     '.sj-modal-box.sj-wide .sj-modal-body{overflow-y:auto;margin:0 -4px;padding:2px 4px;}',
     '.sj-setup-hero{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;}',
     '.sj-setup-hero h4{margin:0 0 3px;font-size:16px;}',
@@ -299,6 +310,7 @@
     '.sj-warnbar{display:flex;gap:8px;margin-bottom:12px;padding:9px 11px;border-radius:10px;background:rgba(255,176,32,.13);',
     'border:1px solid rgba(255,176,32,.34);color:#e9b25c;font-size:12px;line-height:1.65;}',
     '.sj-light .sj-warnbar{color:#9a6812;}',
+    '.sj-setbox .sj-warnbar{margin-bottom:8px;padding:6px 9px;font-size:11.5px;line-height:1.5;gap:6px;}',
     '.sj-set-group .sj-btn{height:34px;}',
     '.sj-btn.sj-armed{background:rgba(255,176,32,.16);border-color:rgba(255,176,32,.5);color:#f0b447;}',
     '.sj-light .sj-btn.sj-armed{color:#9a6812;}',
@@ -421,7 +433,7 @@
       '        <button class="sj-tool" data-act="divider" title="分割线">' + icon('divider', 17) + '</button>',
       '        <button class="sj-tool" data-act="clear" title="清除样式（先选中文字）">' + icon('eraser', 17) + '</button>',
       '      </div>',
-      '      <div class="sj-edit-wrap" id="sj-md-wrap">',
+      '      <div class="sj-edit-wrap">',
       '        <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
       '        <div id="sj-note-preview" hidden></div>',
       '      </div>',
@@ -455,7 +467,6 @@
       '    <button data-tab="about">概览</button>',
       '  </div>',
       '  <div class="sj-modal-body">',
-      '    <div id="sj-set-warn"></div>',
       '    <section class="sj-tabpage sj-on" data-tab="profile">',
       '      <div class="sj-field"><label>显示称呼（面板左上角显示的名字）</label><input id="sj-set-name" type="text" maxlength="24" placeholder="比如 拾光 / FuLei"></div>',
       '      <div class="sj-set-hint">留空就显示“已登录 · 已同步”。</div>',
@@ -468,6 +479,7 @@
       '      <button class="sj-btn sj-primary" id="sj-set-pass-save">保存新密码</button>',
       '    </section>',
       '    <section class="sj-tabpage" data-tab="about">',
+      '      <div id="sj-set-warn"></div>',
       '      <div class="sj-set-hint" style="margin:0 0 4px;">数据存在服务器的这个目录（固定，不用管）</div>',
       '      <div class="sj-path" id="sj-set-dir">—</div>',
       '      <div class="sj-set-meta" id="sj-set-storage"></div>',
@@ -543,7 +555,7 @@
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
       'sj-set-name', 'sj-set-name-save',
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
-      'sj-md-wrap', 'sj-pop'
+      'sj-pop'
     ].forEach(function (id) { els[id] = $('#' + id); });
   }
 
@@ -731,6 +743,51 @@
     var c = CALLOUTS[kind] || CALLOUTS.tip;
     insertAtCursor('\n> ' + c.emoji + ' **' + c.label + '**\n> \n');
     toast('已插入「' + c.label + '」框，直接写内容就行');
+  }
+
+  // 链接：弹个小表单填文字和地址，不用记 Markdown 写法
+  function openLinkPop(anchor) {
+    var ta = els['sj-note-input'];
+    var sel = ta && ta.selectionStart !== ta.selectionEnd ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
+    openPop(
+      '<div class="sj-pop-form">' +
+      '<label>显示的文字</label>' +
+      '<input type="text" id="sj-link-text" placeholder="比如：我的博客" value="' + esc(sel) + '">' +
+      '<label>链接地址</label>' +
+      '<input type="text" id="sj-link-url" placeholder="https://...">' +
+      '<div class="sj-pop-actions"><button type="button" class="sj-pop-ok" data-link-ok>插入链接</button></div>' +
+      '</div>', anchor, 288);
+    setTimeout(function () { var f = $('#sj-link-url'); if (f) f.focus(); }, 30);
+  }
+
+  function doInsertLink() {
+    var textEl = $('#sj-link-text'), urlEl = $('#sj-link-url');
+    var text = textEl ? textEl.value.trim() : '';
+    var url = urlEl ? urlEl.value.trim() : '';
+    closePop();
+    if (!url) { toast('链接地址还没填'); return; }
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) && url.indexOf('//') !== 0) url = 'https://' + url.replace(/^\/+/, '');
+    insertAtCursor('[' + (text || url) + '](' + url + ')');
+  }
+
+  // 插图：要么从电脑传，要么填一个图片网址
+  function openImagePop(anchor) {
+    openPop(
+      '<div class="sj-pop-form">' +
+      '<button type="button" class="sj-pop-btn" data-img-upload>从电脑选图片（存到你自己的服务器）</button>' +
+      '<label>图片网址</label>' +
+      '<input type="text" id="sj-img-url" placeholder="https://.../cat.png">' +
+      '<div class="sj-pop-actions"><button type="button" class="sj-pop-ok" data-img-url-ok>插入这张图</button></div>' +
+      '</div>', anchor, 300);
+  }
+
+  function doInsertImageUrl() {
+    var el = $('#sj-img-url');
+    var url = el ? el.value.trim() : '';
+    closePop();
+    if (!url) { toast('图片网址还没填'); return; }
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+    insertAtCursor('\n![](' + url + ')\n');
   }
 
   // 注释：插一段斜体小字说明
@@ -1287,8 +1344,8 @@
     ol: function () { prefixLine('1. '); },
     todo: function () { prefixLine('- [ ] '); },
     quote: function () { prefixLine('> '); },
-    link: function () { wrapSelection('[', '](https://)', '链接文字'); },
-    image: function () { pickImage(); },
+    link: function () { openLinkPop($('#sj-toolbar [data-act="link"]')); },
+    image: function () { openImagePop($('#sj-toolbar [data-act="image"]')); },
     table: function () { insertTable(); },
     emoji: function () { openEmojiPop($('#sj-toolbar [data-act="emoji"]')); },
     callout: function () { openCalloutPop($('#sj-toolbar [data-act="callout"]')); },
@@ -1456,7 +1513,11 @@
       if (cl) {
         closePop();
         insertCallout(cl.getAttribute('data-callout'));
+        return;
       }
+      if (e.target.closest('[data-link-ok]')) { doInsertLink(); return; }
+      if (e.target.closest('[data-img-upload]')) { closePop(); pickImage(); return; }
+      if (e.target.closest('[data-img-url-ok]')) { doInsertImageUrl(); return; }
     });
     document.addEventListener('click', function (e) {
       if (!els['sj-pop'] || !els['sj-pop'].classList.contains('sj-open')) return;

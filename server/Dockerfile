@@ -8,8 +8,7 @@ COPY client/ ./client/
 
 ENV PORT=8099 \
     HOST=0.0.0.0 \
-    DATA_DIR=/data \
-    INSTANCE_FILE=/data/instance.json
+    DATA_DIR=/data
 
 VOLUME ["/data"]
 EXPOSE 8099
