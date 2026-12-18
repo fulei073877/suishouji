@@ -1217,9 +1217,15 @@
       if (isJson) {
         try {
           var arr = JSON.parse(text);
+          // 兼容：数组 / {notes:[...]} / {data:[...]}，以及 content|text|body 三种正文键
+          if (arr && !Array.isArray(arr)) arr = arr.notes || arr.data || arr.list || arr;
           if (!Array.isArray(arr)) throw new Error('格式不对');
           arr.forEach(function (n) {
-            state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: n.title || '导入的笔记', content: n.content || '', createdAt: Date.now(), updatedAt: Date.now(), local: true });
+            if (!n || typeof n !== 'object') return;
+            var body = n.content != null ? n.content : (n.text != null ? n.text : (n.body != null ? n.body : ''));
+            var t = n.title || n.name || '导入的笔记';
+            var created = n.created || n.createdAt || Date.now();
+            state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: t, content: String(body), createdAt: created, updatedAt: Date.now(), local: true });
           });
           renderList();
           toast('导入了 ' + arr.length + ' 条，登录后自动上传');
