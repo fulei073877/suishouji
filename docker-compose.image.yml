@@ -1,0 +1,18 @@
+# 用 GitHub 上构建好的现成镜像，不用源码、不用在本机构建
+# 飞牛 NAS：Docker → Compose → 新增项目，路径随便建个空文件夹，把本文件内容粘进去
+services:
+  suishouji:
+    image: ghcr.io/fulei073877/suishouji:latest
+    container_name: suishouji
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    environment:
+      TZ: "Asia/Shanghai"
+      DEFAULT_USER: "admin"
+      SINGLE_USER: "admin"
+      ALLOW_ORIGINS: "*"
+      TOKEN_TTL: "604800"
+      DATA_DIR: "/data"
+    volumes:
+      - ./data:/data

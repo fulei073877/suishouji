@@ -1,5 +1,7 @@
 # 拾光随手记 · Sun-Panel 挂件
 
+[![docker](https://github.com/fulei073877/suishouji/actions/workflows/docker.yml/badge.svg)](https://github.com/fulei073877/suishouji/actions/workflows/docker.yml)
+
 把**笔记存在自己的服务器上**，前端是一段注入脚本，可以直接挂到 Sun-Panel 首页（或任何页面）。
 
 - 悬浮按钮 → 玻璃面板，左边笔记列表（可一键收起，状态会记住）、右边编辑区
@@ -28,7 +30,9 @@ suishouji/
 │   ├── adduser.js         # 账号命令行工具（忘记密码时用）
 │   ├── package.json
 │   └── Dockerfile
-├── docker-compose.yml
+├── .github/workflows/docker.yml   # 推 main / 打 tag 自动构建镜像到 GHCR
+├── docker-compose.yml             # 源码构建（本机 / NAS）
+├── docker-compose.image.yml       # 直接拉现成镜像，不用源码
 └── docker-compose.sun-panel.yml   # 和 Sun-Panel 合并部署用
 ```
 
@@ -61,6 +65,8 @@ node server.js
 ## 二、飞牛 NAS（fnOS）用 Docker 部署
 
 下面这套是按飞牛 NAS 的图形界面写的，全程不用敲命令。其它 Linux 主机看本节末尾的「通用 Docker」两行。
+
+> **不想在 NAS 上构建？** 仓库每次推代码都会自动构建镜像，直接拉现成的：`ghcr.io/fulei073877/suishouji:latest`（amd64 / arm64 都有）。用仓库里的 `docker-compose.image.yml` 更省事 —— 建个空文件夹，把这个 yml 的内容粘进「新增项目」即可，源码、构建都不需要，数据仍然落在 `./data`。首次使用要先把 GHCR 包设为公开：GitHub 仓库 → 右侧 **Packages** → 点这个包 → **Package settings** → **Change visibility** → Public。
 
 **准备**：飞牛应用中心里装好 **Docker** 应用，并且能进它的管理界面。
 
@@ -346,6 +352,20 @@ git push -u origin main
 ```
 
 换机器或重新部署时，`git clone` 下来只有源码，运行时数据仍然只在你服务器的 `./data` 里，两边互不干扰——这也是把数据从仓库里排除的原因。
+
+**自动构建镜像（GitHub Actions）**
+
+仓库带了 `.github/workflows/docker.yml`，推到 GitHub 后自动生效：
+
+| 触发 | 产物 |
+| --- | --- |
+| push 到 `main` | `ghcr.io/fulei073877/suishouji:latest` + `:sha-xxxxxxx` |
+| 打 tag（如 `git tag v1.2.0 && git push --tags`） | `ghcr.io/fulei073877/suishouji:v1.2.0`（同时仍更新 `latest`） |
+
+- 只构建并推送镜像，不跑测试；跑完在 Actions 页面能看到镜像地址，日志里也会贴出来。
+- 平台是 `linux/amd64` + `linux/arm64`，飞牛（x86）和 ARM 小主机都能用。
+- 第一次推完，包默认是私有的。想公开给别人 `docker pull`：仓库右侧 **Packages** → 包 → **Package settings** → **Change visibility** → Public；不公开就只能在 NAS 上 `docker login ghcr.io` 后用。
+- 想手动重跑：Actions → docker → **Run workflow**。
 
 ## 十二、和 Sun-Panel 合并部署（一份 compose 管两个容器）
 

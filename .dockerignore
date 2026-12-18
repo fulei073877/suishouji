@@ -1,0 +1,14 @@
+# 构建上下文只需要这些，其余一律不进镜像
+.git
+.github
+.gitignore
+截图
+随手记图标
+草稿
+Sun-Panel
+data
+server/data
+**/secret.key
+**/uploads
+*.md
+docker-compose*.yml
