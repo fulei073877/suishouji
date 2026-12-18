@@ -385,6 +385,32 @@ git push -u origin main
 - 第一次推完，包默认是私有的。想公开给别人 `docker pull`：仓库右侧 **Packages** → 包 → **Package settings** → **Change visibility** → Public；不公开就只能在 NAS 上 `docker login ghcr.io` 后用。
 - 想手动重跑：Actions → docker → **Run workflow**。
 
+**同时推一份到 Docker Hub（国内拉取更稳）**
+
+GHCR 的 blob 走 `pkg-containers.githubusercontent.com`，国内经常被重置，所以工作流支持顺手也推 Docker Hub。不做也行，配了才会推，没配只推 GHCR、构建不会因此失败。
+
+怎么开：
+
+1. Docker Hub 注册账号 → 头像 → **Account settings → Personal access tokens → Generate new token**，权限选 **Read & Write**，把生成的一串复制好（只显示一次）。
+2. GitHub 仓库 → **Settings → Secrets and variables → Actions → New repository secret**，加两条：
+   - `DOCKERHUB_USERNAME`：你的 Docker Hub 用户名
+   - `DOCKERHUB_TOKEN`：上一步的 token（不要用登录密码）
+3. Actions → docker → **Run workflow** 手动跑一次；之后每次 push 都会同时推两边。
+
+产物对应关系：
+
+| 触发 | GHCR | Docker Hub |
+| --- | --- | --- |
+| push `main` | `ghcr.io/fulei073877/suishouji:latest`、`:sha-xxxxxxx` | `docker.io/用户名/suishouji:latest`、`:sha-xxxxxxx` |
+| 打 tag `v1.2.0` | `...:v1.2.0` | `...:v1.2.0` |
+
+NAS 上拉取时，如果在 Docker 里配了国内加速器，直接写：
+
+```yaml
+image: 你的用户名/suishouji:latest
+```
+
+
 ## 十二、和 Sun-Panel 合并部署（一份 compose 管两个容器）
 
 仓库里带了 `docker-compose.sun-panel.yml`：一块把**随手记 + Sun-Panel** 写在一起，一条命令起全套。不需要 Helper，注入用 Sun-Panel 自带的「自定义 JS」就行。

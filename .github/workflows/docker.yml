@@ -24,6 +24,18 @@ jobs:
         id: repo
         run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
+      # 没配 Docker Hub 就只推 GHCR，不会让构建失败
+      - name: 检查 Docker Hub 凭据
+        id: hub
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 设置 QEMU（构建 arm64）
         uses: docker/setup-qemu-action@v3
 
@@ -37,8 +49,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 生成标签
-        id: meta
+      - name: 登录 Docker Hub
+        if: steps.hub.outputs.on == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 生成 GHCR 标签
+        id: meta_ghcr
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ steps.repo.outputs.name }}
@@ -51,6 +71,17 @@ jobs:
             org.opencontainers.image.description=自建笔记模块，可独立部署或挂到 Sun-Panel 导航站
             org.opencontainers.image.licenses=MIT
 
+      - name: 生成 Docker Hub 标签
+        id: meta_hub
+        if: steps.hub.outputs.on == 'true'
+        uses: docker/metadata-action@v5
+        with:
+          images: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha,format=short
+
       - name: 构建并推送
         uses: docker/build-push-action@v6
         with:
@@ -58,8 +89,10 @@ jobs:
           file: server/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ steps.meta_ghcr.outputs.tags }}
+            ${{ steps.meta_hub.outputs.tags }}
+          labels: ${{ steps.meta_ghcr.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -67,5 +100,10 @@ jobs:
         run: |
           echo "### 已推送镜像" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.meta_ghcr.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.hub.outputs.on }}" = "true" ]; then
+            echo "${{ steps.meta_hub.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "（未配置 DOCKERHUB_TOKEN，本次只推了 GHCR）" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
