@@ -373,6 +373,8 @@ git push -u origin main
 
 > 飞牛上就把下面的 `/opt/suishouji` 换成 `/vol1/1000/docker/suishouji`，其余不变；这个 yml 也可以直接丢进「Docker → Compose → 新增项目」里用。
 
+**已经有 Sun-Panel 在跑？**那就别另起一份，直接加一段服务进你现有的 compose：仓库里的 `docker-compose.nas.yml` 就是把你的 Sun-Panel（含 Helper，不需要可整段删）原样保留、末尾补上 `suishouji` 的版本。因为两边都用 host 网络，随手记不写 `ports`，端口由 `PORT=8099` 决定，起来后 `http://NAS的IP:8099` 就是随手记，3002 还是导航站。把该文件内容替换进你现有项目 → 确定，只会多起一个容器，`Sun-Panel/` 里的数据不动。
+
 **目录长这样**
 
 ```

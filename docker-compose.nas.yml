@@ -1,0 +1,62 @@
+# 你现有的 Sun-Panel（+ Helper）原样保留，末尾多了随手记 suishouji 一段
+# 飞牛 NAS：Docker → Compose → 新增项目，路径选你现在这个项目所在的文件夹（里面有 Sun-Panel/ 的那个），
+# 把本文件内容整体替换进去 → 确定，会在原有基础上多起一个 suishouji 容器，Sun-Panel 的数据不受影响。
+version: "3.2"
+
+services:
+  # Sun-Panel 主服务（导航面板服务），使用 Host 网络模式
+  Sun-Panel:
+    image: "hslr/sun-panel:latest"
+    container_name: Sun-Panel
+    # Host 网络：共享宿主机网络栈，ports 配置不生效（端口由容器内 PORT 决定）
+    network_mode: "host"
+    ports:
+      - 3002:3002
+    environment:
+      # - PORT=3002
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./Sun-Panel/conf:/app/conf
+      - ./Sun-Panel/conf/custom:/app/conf/custom
+      - ./Sun-Panel/runtime:/app/runtime
+      # 让容器内可以操作宿主机的 Docker
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: always
+
+  # Sun-Panel 辅助工具（备份 / 美化）。用不到就整段删掉，不影响随手记
+  Sun-Panel-Helper:
+    image: madrays/sun-panel-helper:latest
+    container_name: Sun-Panel-Helper
+    network_mode: host
+    environment:
+      - BACKEND_PORT=33001
+      - FRONTEND_PORT=33002
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./Sun-Panel/conf/custom:/app/backend/custom
+      - ./Sun-Panel-Helper/data:/app/backend/data
+      - ./Sun-Panel-Helper/backups:/app/backend/backups
+    restart: always
+
+  # ===== 拾光随手记 =====
+  suishouji:
+    # 用 GitHub 上构建好的镜像（amd64/arm64 都有），不用源码、不用本机构建
+    image: "ghcr.io/fulei073877/suishouji:latest"
+    container_name: suishouji
+    # 和上面保持一致用 Host 网络，所以端口由 PORT 决定，不写 ports
+    network_mode: "host"
+    environment:
+      - PORT=8099
+      - TZ=Asia/Shanghai
+      # 站点上不显示用户名，登录只填密码，比对这个账号
+      - DEFAULT_USER=admin
+      - SINGLE_USER=admin
+      # 允许哪些页面调接口。导航站如果换了自己的域名，建议改成 https://dh.073877.xyz
+      - ALLOW_ORIGINS=*
+      - TOKEN_TTL=604800
+      # 数据目录固定 /data，对应下面的卷
+      - DATA_DIR=/data
+    volumes:
+      # 笔记、账号、图片都在这里，备份就备份这个文件夹
+      - ./data:/data
+    restart: always
