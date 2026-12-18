@@ -56,6 +56,8 @@ node server.js
 想看成「挂在导航站上」的样子，打开 <http://127.0.0.1:8099/demo>；两份用的是同一套接口和同一份数据。
 数据默认落在 `server/data/`，重启不丢。
 
+> 别直接双击 `client/index.html` 用 `file://` 打开：页面能显示，但它的数据和登录状态跟 `http://127.0.0.1:8099` 不是同一份（浏览器按来源隔离存储），看到的是空笔记列表、未登录状态。要正常用就访问上面的 http 地址。
+
 ## 二、Docker 部署（完整步骤）
 
 需要：Linux 服务器（1 核 512M 就够跑）、Docker 20+ 与 `docker compose` 插件（`docker compose version` 能出版本号即可）。

@@ -26,13 +26,29 @@
 <div id="sj-boot"><span class="dot"></span>正在载入随手记…</div>
 
 <script>
+  // 用 /（服务端）打开时走同源接口；直接双击本文件（file://）时连本机 8099
+  var SJ_FILE_MODE = location.protocol === 'file:';
   window.SunNoteConfig = {
-    apiBase: '/api',
+    apiBase: SJ_FILE_MODE ? 'http://127.0.0.1:8099/api' : '/api',
     title: '拾光随手记',
     blog: 'https://blog.073877.xyz/',
     standalone: true
   };
 </script>
-<script src="/notepad.js" onload="var b=document.getElementById('sj-boot'); if(b) b.className='sj-hide';"></script>
+<script src="notepad.js" onload="var b=document.getElementById('sj-boot'); if(b) b.className='sj-hide';"></script>
+<script>
+  // 脚本没加载起来时别一直转圈，直接说清楚
+  setTimeout(function () {
+    var b = document.getElementById('sj-boot');
+    if (b && !document.getElementById('sj-note-root')) {
+      b.innerHTML = '脚本没加载起来：请用 <b style="margin:0 4px">http://127.0.0.1:8099/</b> 打开，'
+        + '或确认 notepad.js 和本页在同一个文件夹里。';
+      b.style.fontSize = '13px';
+      b.style.textAlign = 'center';
+      b.style.lineHeight = '1.9';
+      b.style.padding = '0 24px';
+    }
+  }, 2500);
+</script>
 </body>
 </html>
