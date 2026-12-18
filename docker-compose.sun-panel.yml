@@ -4,7 +4,7 @@
 #   1) 把整个仓库放到服务器上，例如 /opt/suishouji
 #   2) cd /opt/suishouji
 #   3) docker compose -f docker-compose.sun-panel.yml up -d --build
-#   4) 浏览器打开 http://服务器IP:3002 是导航站，http://服务器IP:8099 是随手记演示页
+#   4) 浏览器打开 http://服务器IP:3002 是导航站，http://服务器IP:8099 是随手记（整页版）
 #
 # 不用合并部署的话，用仓库里的 docker-compose.yml 单独跑随手记即可。
 
@@ -53,22 +53,3 @@ services:
       - ./Sun-Panel/runtime:/app/runtime
       # 想让 Sun-Panel 的「Docker 管理」卡片能用才需要；挂了等于把宿主机 docker 交出去，谨慎
       # - /var/run/docker.sock:/var/run/docker.sock
-
-  # ---------- 可选：Sun-Panel-Helper（美化 / 备份 / 自定义 JS 模块） ----------
-  # 只用 Sun-Panel 自带的「全局设置 → 自定义 JS」就不用这个容器，整段删掉即可
-  Sun-Panel-Helper:
-    image: madrays/sun-panel-helper:latest
-    container_name: Sun-Panel-Helper
-    restart: always
-    network_mode: host
-    depends_on:
-      - Sun-Panel
-    environment:
-      TZ: "Asia/Shanghai"
-      BACKEND_PORT: "33001"
-      FRONTEND_PORT: "33002"
-    volumes:
-      # 和 Sun-Panel 共用自定义目录，Helper 里加的模块才能落到导航站上
-      - ./Sun-Panel/conf/custom:/app/backend/custom
-      - ./Sun-Panel-Helper/data:/app/backend/data
-      - ./Sun-Panel-Helper/backups:/app/backend/backups

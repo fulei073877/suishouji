@@ -163,19 +163,14 @@ location /suishouji/ {
 <script src="https://note.073877.xyz/notepad.js"></script>
 ```
 
-**注入方式 A：Sun-Panel 自带的「自定义 JS」（V2 推荐）**
+**注入方式 A：Sun-Panel 自带的「自定义 JS」（推荐）**
 
 1. 用管理员进导航站 → 左下角 **系统应用** → **全局设置**。
 2. 找到 **自定义 JS / CSS** 区块，JS 那一栏对应容器内 `/app/conf/custom/index.js`（宿主机就是 `./Sun-Panel/conf/custom/index.js`）。
 3. 把上面那两行 `<script>` 粘进去，点「保存」。
 4. 刷新首页，右下角出现白色笔记本图标就成功了；点开面板登录一次（只填密码）。
 
-**注入方式 B：Sun-Panel-Helper（用它的自定义 JS 模块）**
-
-1. 打开 Helper 前端（默认 `http://服务器IP:33002`），进「自定义 JS」模块，新建一个，内容贴同样两行，保存。
-2. **务必先把 Helper 里原来的 `markdown-editor`（随手记）模块停用**——否则页面上会出现两个图标，一个连的是 Helper 私有后端，笔记不落在你这里。
-
-**注入方式 C：个性化设置 → 页脚自定义**
+**注入方式 B：个性化设置 → 页脚自定义**
 
 在 `</head>` 前面贴 `<script>`。部分版本出于安全会过滤页脚里的 script 标签，保存后刷新没效果就回到方式 A。
 
@@ -293,7 +288,7 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | --- | --- |
 | `server/data/`、`data/`、`*.key`、`uploads/` | 笔记、账号哈希、token 密钥、用户上传的图片，属于运行时数据 |
 | `草稿/` | 联调用的临时文件，不进版本库 |
-| `Sun-Panel/`、`Sun-Panel-Helper/` | 合并部署时导航站和 Helper 的配置、数据库、日志 |
+| `Sun-Panel/` | 合并部署时导航站的配置、数据库、日志 |
 
 推到你自己的仓库（GitHub / Gitee 都行）：
 
@@ -306,7 +301,7 @@ git push -u origin main
 
 ## 十二、和 Sun-Panel 合并部署（一份 compose 管两个容器）
 
-仓库里带了 `docker-compose.sun-panel.yml`：一块把**随手记 + Sun-Panel +（可选）Sun-Panel-Helper** 写在一起，一条命令起全套。
+仓库里带了 `docker-compose.sun-panel.yml`：一块把**随手记 + Sun-Panel** 写在一起，一条命令起全套。不需要 Helper，注入用 Sun-Panel 自带的「自定义 JS」就行。
 
 **目录长这样**
 
@@ -317,9 +312,6 @@ git push -u origin main
 ├── Sun-Panel/
 │   ├── conf/             # 导航站的配置、数据库、custom/index.js
 │   └── runtime/          # 导航站日志
-├── Sun-Panel-Helper/     # 用 Helper 时才生成
-│   ├── data/
-│   └── backups/
 └── docker-compose.sun-panel.yml
 ```
 
@@ -336,7 +328,6 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
 | --- | --- |
 | `http://服务器IP:3002` | Sun-Panel 导航站 |
 | `http://服务器IP:8099` | 随手记程序本体（整页版，顺便设访问密码）；`/demo` 是带悬浮按钮的联调页 |
-| `http://服务器IP:33002` | Helper 前端（compose 里没删这段时才有） |
 
 **两个容器都用 host 网络，所以注意**
 
@@ -362,7 +353,6 @@ cd /opt/suishouji && docker compose -f docker-compose.sun-panel.yml up -d --buil
 
 **几个可以按需砍掉的东西**
 
-- 不要 Helper：把 `Sun-Panel-Helper` 整段删掉，注入用 Sun-Panel 自带「全局设置 → 自定义 JS」就够了。
 - 不需要 Docker 管理卡片：注释掉 `/var/run/docker.sock` 那行。挂上它相当于把宿主机 Docker 的控制权交给容器，只在自己可信的机器上开。
 - 想让导航站直接反向代理随手记：给 Sun-Panel 前面的 nginx 加第三节那段 `location /suishouji/`，注入就用 `/suishouji/api`，跨域都不用配。
 
