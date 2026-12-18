@@ -268,6 +268,15 @@ function send(res, req, status, data) {
   res.end(body);
 }
 
+// 发一个静态文件（不走 JSON 包装）
+function serveFile(res, req, file, type, notFoundMsg) {
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, req, 404, { error: notFoundMsg || '文件不存在' });
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -328,9 +337,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 演示页（部署后可直接打开根路径试用，不需要 Sun-Panel）
+  // 根路径就是这个程序本身（独立部署时直接能用）
   if (pathname === '/' || pathname === '/index.html') {
-    const demo = path.join(APP_DIR, '..', '本地测试.html');
+    return serveFile(res, req, path.join(APP_DIR, '..', 'client', 'index.html'),
+      'text/html; charset=utf-8', '程序页面不存在，直接注入 /notepad.js 也可以');
+  }
+
+  // 联调页：模拟 Sun-Panel 的背景，验证注入脚本（带悬浮按钮的形态）
+  if (pathname === '/demo' || pathname === '/demo/') {
+    const demo = path.join(APP_DIR, '..', 'client', 'demo.html');
     if (!fs.existsSync(demo)) return send(res, req, 404, { error: '没有演示页，直接注入 /notepad.js 即可' });
     const html = fs.readFileSync(demo, 'utf8')
       .replace(/http:\/\/127\.0\.0\.1:8099/g, `http://${req.headers.host || '127.0.0.1:8099'}`);

@@ -36,7 +36,8 @@
     right: 0,
     theme: 'auto',
     autosave: 1200,
-    editor: 'visual'          // visual（可视化）| md（Markdown 源码）
+    editor: 'visual',         // visual（可视化）| md（Markdown 源码）
+    standalone: false         // true：整页就是程序（不显示悬浮按钮，面板铺满）
   }, window.SunNoteConfig || {});
 
   var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft' };
@@ -167,6 +168,15 @@
     'font-size:14px;line-height:1.6;opacity:0;transition:opacity .18s ease,transform .18s ease;}',
     '#sj-note-panel.sj-open{display:flex;}',
     '#sj-note-panel.sj-in{opacity:1;transform:translate(-50%,-50%) scale(1);}',
+
+    /* 独立版：整页就是程序 */
+    '#sj-note-root.sj-standalone #sj-note-fab,',
+    '#sj-note-root.sj-standalone #sj-note-mask{display:none !important;}',
+    '#sj-note-root.sj-standalone #sj-note-panel{width:100vw;height:100vh;max-height:none;left:0;top:0;',
+    'transform:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}',
+    '#sj-note-root.sj-standalone #sj-note-panel.sj-in{transform:none;}',
+    '#sj-note-root.sj-standalone #sj-note-panel .sj-head{border-radius:0;}',
+    '#sj-note-root.sj-standalone #sj-close-btn{display:none;}',
 
     '.sj-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--sj-border);flex:0 0 auto;}',
     '.sj-logo{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;',
@@ -379,9 +389,9 @@
 
     var root = document.createElement('div');
     root.id = 'sj-note-root';
-    root.className = themeClass;
+    root.className = themeClass + (CFG.standalone ? ' sj-standalone' : '');
     root.innerHTML = [
-      '<button id="sj-note-fab" type="button" aria-label="' + esc(CFG.title) + '">' + NOTE_ICON + '</button>',
+      (CFG.standalone ? '' : '<button id="sj-note-fab" type="button" aria-label="' + esc(CFG.title) + '">' + NOTE_ICON + '</button>'),
       '<div id="sj-note-mask"></div>',
       '<section id="sj-note-panel" role="dialog" aria-label="' + esc(CFG.title) + '">',
       '  <header class="sj-head">',
@@ -1395,6 +1405,7 @@
   }
 
   function closePanel() {
+    if (CFG.standalone) return;   // 独立版没有“关闭”这一说
     if (state.dirty) save();
     els['sj-note-panel'].classList.remove('sj-in');
     els['sj-note-mask'].classList.remove('sj-open');
@@ -1403,7 +1414,7 @@
 
   /* ================= 事件绑定 ================= */
   function bind() {
-    els['sj-note-fab'].addEventListener('click', openPanel);
+    if (els['sj-note-fab']) els['sj-note-fab'].addEventListener('click', openPanel);
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
     $('#sj-new-btn').addEventListener('click', newNote);
@@ -1578,6 +1589,7 @@
       }
       if (e.key === 'Escape') {
         if ($('.sj-modal.sj-open')) { $('.sj-modal.sj-open').classList.remove('sj-open'); return; }
+        if (CFG.standalone) return;   // 独立版整页就是程序，Esc 不关面板
         closePanel();
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -1631,6 +1643,8 @@
       });
       // 静默预热：拉一次列表，保证打开面板即有内容（没登录就走本地）
       loadNotes();
+      // 独立版：页面一打开就把面板铺出来，不用点图标
+      if (CFG.standalone) setTimeout(openPanel, 60);
     } catch (e) {
       console.error('[随手记] 初始化失败', e);
     }
