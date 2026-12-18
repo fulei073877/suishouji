@@ -185,6 +185,24 @@ pm2 save
 
 前提：`http://服务器IP:8099/notepad.js` 在浏览器里能打开（说明服务端对外可达，且没被反代拦）。
 
+**注入里的地址到底填哪个**
+
+注入的脚本是**访客的浏览器**执行的，所以填进去的地址必须是「访客自己打得开」的地址：
+
+| 填什么 | 谁能用 | 说明 |
+| --- | --- | --- |
+| `/suishouji/api`（相对路径） | 内网、外网都行 | 前提是导航站同域真的把 `/suishouji/` 反代到了 8099。Sun-Panel 自己不代理别的端口，没有那层 nginx 就会 404 |
+| `https://note.073877.xyz/api` | 内网、外网都行 | 随手记单独域名 + 证书，最通用；跨域要配 `ALLOW_ORIGINS` |
+| `http://192.168.1.10:8099/api` | 只有内网 | 外网访客浏览器里的 `192.168.x.x` 是他自己家的网段，连不到你 |
+| `http://127.0.0.1:8099/api` | 基本都不行 | `127.0.0.1` 永远是访客本人的电脑；只有 nginx 配置里的 `proxy_pass http://127.0.0.1:8099/` 才该这么写 |
+
+四个容易踩的点：
+
+- **相对路径先验再用**：浏览器打开 `https://导航域名/suishouji/notepad.js`，能出 JS 文本才代表那层反代存在，这时 `/suishouji/api` 才能用；404 就换成绝对地址。本仓库里的 compose（`docker-compose.yml` 只有随手记，`docker-compose.nas.yml` 是随手记 + Sun-Panel）**都不含反代**，所以默认用不了相对路径。
+- **nginx 的结尾斜杠**：`proxy_pass http://127.0.0.1:8099/;`（带斜杠）把 `/suishouji/api/notes` 映射成 `/api/notes`，正确；漏掉斜杠会原样转发 `/suishouji/api/notes`，服务端没这个路由，接口全 404——现象是页面能开、登录不上、列表空的。
+- **两行顺序别调**：配置那行必须在 `notepad.js` 前面，否则脚本读不到 `apiBase`，会退回默认地址。
+- **https 页面不能加载 http 脚本**：会被浏览器按混合内容直接拦（Console 里 `Mixed Content ... has been blocked`）。导航站是 https，随手记也必须是 https。
+
 **情况一：和导航站同域反代（推荐，不用管跨域）**
 
 nginx 里给导航站加一条子路径：
@@ -436,3 +454,77 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
 ```
 
 只重建有改动的镜像，`data/`、`Sun-Panel/conf` 都在宿主机上，不会被动。
+
+## 十三、排错速查
+
+**注入完右下角没有图标**
+
+按这个顺序看，基本三条内就能定位：
+
+1. 直接开 `http://服务器IP:8099/`，能看到整页笔记界面 = 服务正常；打不开就先 `docker logs suishouji` 看容器。
+2. 开 `http://服务器IP:8099/notepad.js`，能下载到一大段 JS = 脚本可被外部取到；404 = 服务没起来或被反代拦。
+3. 导航站按 F12 看 Console 第一条红字：
+   - `404` → 地址不对，或没有做 `/suishouji/` 反代
+   - `Mixed Content ... blocked` → https 页面加载了 http 脚本
+   - `blocked by CORS policy` → `ALLOW_ORIGINS` 没包含导航站来源
+4. Console 里敲 `document.querySelector('#sj-note-fab')`：返回 `null` = 脚本压根没执行；返回元素 = 已经注入，只是被页面样式盖住了。
+5. 确认保存真的生效：宿主机 `./Sun-Panel/conf/custom/index.js` 里应该有那两行 `<script>`，没有就是没点保存或贴错了栏位。
+
+**拉镜像报 `read tcp ...:443: connection reset by peer`**
+
+这是国内到 `pkg-containers.githubusercontent.com`（GHCR 的 blob 存储）的连接被重置，多半发生在走 IPv6 的时候，跟镜像本身无关。
+
+先只拉自己需要的架构，下载量减半，很多时候重试就过：
+
+```bash
+docker pull --platform=linux/amd64 ghcr.io/fulei073877/suishouji:latest
+```
+
+还不行就让系统优先用 IPv4（不禁用 IPv6，副作用最小）：
+
+```bash
+sudo sh -c 'echo "precedence ::ffff:0:0/96  100" >> /etc/gai.conf'
+sudo systemctl restart docker
+```
+
+判断依据：
+
+```bash
+curl -4 -I https://pkg-containers.githubusercontent.com   # 能返回 HTTP/2 200 / 403 就是通的
+curl -6 -I https://pkg-containers.githubusercontent.com   # 大概率超时或 reset
+```
+
+有代理的话给 dockerd 配上（pull 是 dockerd 发起的，终端里 `export` 不生效）：`/etc/docker/daemon.json` 里加
+
+```json
+{
+  "proxies": {
+    "http-proxy": "http://192.168.1.2:7890",
+    "https-proxy": "http://192.168.1.2:7890",
+    "no-proxy": "localhost,127.0.0.1"
+  }
+}
+```
+
+改完重启 docker。再不行就换镜像站或离线搬运：
+
+```bash
+docker pull ghcr.nju.edu.cn/fulei073877/suishouji:latest
+docker tag  ghcr.nju.edu.cn/fulei073877/suishouji:latest ghcr.io/fulei073877/suishouji:latest
+```
+
+```bash
+# 有代理的电脑上导出，NAS 上导入
+docker save ghcr.io/fulei073877/suishouji:latest -o suishouji.tar
+docker load -i suishouji.tar
+```
+
+**其它现象**
+
+| 现象 | 处理 |
+| --- | --- |
+| 忘记密码 | `docker exec -it suishouji node adduser.js admin 新密码`，再重启容器 |
+| 端口被占用 | host 网络改 `PORT`，桥接网络改 `ports` 左边那半 |
+| 上传图片 413 | 反代加 `client_max_body_size 8m;` |
+| 内网能开、外网打不开 | 域名没解析到这台机器，或路由器不支持回流（hairpin NAT），或 8099 没做端口映射 |
+| 面板能开但一直转圈 | `DATA_DIR` 对应的卷没挂上、不可写；看日志里 `EACCES` / `ENOENT` |
