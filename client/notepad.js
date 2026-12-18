@@ -217,8 +217,10 @@
     '.sj-item-title{font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
     '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sj-text-3);margin-top:2px;}',
     '.sj-item-ex{font-size:11.5px;color:var(--sj-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;}',
-    '.sj-item:hover .sj-item-title{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45;word-break:break-word;}',
-    '.sj-item:hover .sj-item-ex{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5;word-break:break-word;}',
+    '.sj-list-tip{position:fixed;z-index:10005;max-width:300px;padding:7px 10px;border-radius:9px;background:var(--sj-bg-solid);',
+    'color:var(--sj-text);border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);font-size:12.5px;line-height:1.55;',
+    'pointer-events:none;opacity:0;transition:opacity .12s;word-break:break-word;}',
+    '.sj-list-tip.sj-on{opacity:1;}',
     '.sj-empty{padding:26px 14px;text-align:center;color:var(--sj-text-3);font-size:12px;line-height:1.9;}',
 
     '.sj-main{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0;}',
@@ -474,6 +476,8 @@
       '  </div>',
       '</section>',
 
+      '<div class="sj-list-tip" id="sj-list-tip"></div>',
+
       '<div class="sj-modal" id="sj-login-modal"><div class="sj-modal-box">',
       '  <h4>输入密码</h4><p>笔记保存在服务器上，输入访问密码即可开始同步。</p>',
       '  <div class="sj-field"><label>密码</label><input id="sj-login-pass" type="password" autocomplete="current-password" placeholder="访问密码"></div>',
@@ -578,6 +582,7 @@
   function cacheEls() {
     ['sj-note-fab', 'sj-note-mask', 'sj-note-panel', 'sj-list', 'sj-search', 'sj-note-title', 'sj-note-input',
       'sj-note-preview', 'sj-count', 'sj-state-text', 'sj-state-dot', 'sj-user-label', 'sj-login-text', 'sj-toast',
+      'sj-list-tip',
       'sj-login-modal', 'sj-del-modal', 'sj-side', 'sj-toggle-side', 'sj-login-btn', 'sj-toolbar', 'sj-copy-seed',
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
@@ -585,6 +590,29 @@
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
       'sj-pop'
     ].forEach(function (id) { els[id] = $('#' + id); });
+  }
+
+  // 侧栏标题被截断时，浮层显示完整标题
+  function showListTip(item, text) {
+    var tip = els['sj-list-tip'];
+    if (!tip || !text) return;
+    tip.textContent = text;
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.classList.add('sj-on');
+    var r = item.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = r.right + 10;
+    if (left + tw > window.innerWidth - 8) left = Math.max(8, Math.min(r.left + 8, window.innerWidth - tw - 8));
+    var top = r.top + 4;
+    if (top + th > window.innerHeight - 8) top = Math.max(8, window.innerHeight - th - 8);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  function hideListTip() {
+    var tip = els['sj-list-tip'];
+    if (tip) tip.classList.remove('sj-on');
   }
 
   function toast(msg) {
@@ -1520,8 +1548,21 @@
 
     els['sj-list'].addEventListener('click', function (e) {
       var item = e.target.closest('.sj-item');
-      if (item) { if (state.dirty) save(); selectNote(item.getAttribute('data-id')); }
+      if (item) { hideListTip(); if (state.dirty) save(); selectNote(item.getAttribute('data-id')); }
     });
+
+    // 侧栏：鼠标指向被省略的标题时，浮层显示完整标题
+    els['sj-list'].addEventListener('mouseover', function (e) {
+      var item = e.target.closest('.sj-item');
+      if (!item) return hideListTip();
+      var tEl = item.querySelector('.sj-item-title');
+      if (!tEl) return hideListTip();
+      // 只有真的被截断了才弹
+      if (tEl.scrollWidth <= tEl.clientWidth + 1) return hideListTip();
+      showListTip(item, tEl.textContent);
+    });
+    els['sj-list'].addEventListener('mouseleave', hideListTip);
+    els['sj-list'].addEventListener('scroll', hideListTip);
 
     els['sj-note-title'].addEventListener('input', scheduleSave);
     els['sj-note-input'].addEventListener('input', function (e) {
