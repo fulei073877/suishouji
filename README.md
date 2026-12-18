@@ -235,22 +235,63 @@ location /suishouji/ {
 <script src="https://note.073877.xyz/notepad.js"></script>
 ```
 
-**注入方式 A：Sun-Panel 自带的「自定义 JS」（推荐）**
+**先记住一件事：`conf/custom/index.js` 是一个 .js 文件，不是 HTML**
 
-1. 用管理员进导航站 → 左下角 **系统应用** → **全局设置**。
-2. 找到 **自定义 JS / CSS** 区块，JS 那一栏对应容器内 `/app/conf/custom/index.js`（宿主机就是 `./Sun-Panel/conf/custom/index.js`）。
-3. 把上面那两行 `<script>` 粘进去，点「保存」。
-4. 刷新首页，右下角出现白色笔记本图标就成功了；点开面板登录一次（只填密码）。
+上面「情况一/情况二」里给的是 `<script>` 两行，那是给**能直接写 HTML 的地方**（页脚、自定义代码栏）用的。一旦写进 `conf/custom/index.js` 这个文件，`<` 会被当成运算符，整个文件立刻抛 `Uncaught SyntaxError: Unexpected token '<'`，后面的代码全部不执行——现象就是「注入贴进去了，但页面什么都没变」。
 
-**注入方式 B：个性化设置 → 页脚自定义**
+写进 .js 文件时改成等价的纯 JS：
 
-在 `</head>` 前面贴 `<script>`。部分版本出于安全会过滤页脚里的 script 标签，保存后刷新没效果就回到方式 A。
+```js
+window.SunNoteConfig = {
+    apiBase: 'http://192.168.1.10:8099/api',   // 换成你自己的地址
+    title: '拾光随手记'
+};
+
+(function () {
+    if (document.getElementById('sj-note-script')) return;
+    var s = document.createElement('script');
+    s.id = 'sj-note-script';
+    s.src = 'http://192.168.1.10:8099/notepad.js';
+    (document.head || document.documentElement).appendChild(s);
+})();
+```
+
+**注入方式 A：直接改文件（推荐，最不容易出错）**
+
+文件位置：容器内 `/app/conf/custom/index.js`，宿主机就是 `./Sun-Panel/conf/custom/index.js`。飞牛上按第二节的目录约定，完整路径是：
+
+```
+/vol1/1000/Docker/Sun-Panel/Sun-Panel/conf/custom/index.js
+```
+
+1. 飞牛桌面 → **文件管理** → 逐层进到上面这个目录。
+2. 把写好的 `index.js` 上传，遇到「同名文件处理」选 **上传并覆盖**。
+3. 浏览器回导航页按 **Ctrl+F5** 强刷。
+4. 右下角出现笔记本图标即成功；第一次点开要点「完成初始化」设一个访问密码。
+
+文件方式没有任何格式校验环节，也是唯一不会因为「粘贴位置不对」失败的路。改之前建议把原文件重命名成 `index.js.bak` 留个底。
+
+**注入方式 B：页脚 / 自定义代码栏（写 `<script>` 两行）**
+
+在 `<head>` 或页脚自定义里贴前面「情况一/情况二」那两行 `<script>`。部分版本出于安全会过滤页脚里的 script 标签，保存后刷新没效果就回到方式 A。
+
+**和 Sun-Panel-Helper 的关系（重要）**
+
+已经用 Helper 装过鱼群动画、目录导航、页脚天气、页脚活天数的，这些都躺在同一个 `index.js` 里，用 `/* Sun-Panel-Helper JS Start: 模块名 */ … /* Sun-Panel-Helper JS End: 模块名 */` 成对包裹。由此有三条硬规则：
+
+- **随手记可以并进去**，但只加在文件末尾、自己占一对 Start/End，不要嵌进别人的块内部。
+- **别在 Helper 里点保存**：它读回整份文件重新生成，标记不配对就报「代码不完整」，能保存时也会用它自己的内容覆盖你手改的部分。
+- **Helper 的「自由组件 → 添加自定义组件」不能贴代码**：那个弹窗只有「组件名称」和「组件URL」两个字段，本来就是填一个地址的；把 JS 粘进去会被按 URL/片段规则校验，报「格式不匹配」或「代码不完整」。这条路上不出结果不是你的代码有问题。
+
+确认页面一切正常后，`Sun-Panel-Helper` 容器可以直接从 compose 里删掉——那四个模块跑在访客浏览器里，只依赖 Sun-Panel 自己的 class，不依赖 Helper 服务。
 
 **自检清单**
 
-- 首页右下角出现图标（手机上是 46px，桌面 54px），位置离底边一段距离
-- 点开能弹面板，未登录时左上角显示「本地保存 · 未登录」，齿轮隐藏
-- 登录后显示「已登录 · 已同步」，齿轮出现，写一条笔记刷新页面还在
+- F12 Console 敲 `document.getElementById('sj-note-script')`：有元素 = 注入脚本已插入；`null` = 注入没执行
+- 再敲 `document.getElementById('sj-note-fab')`：有元素 = `notepad.js` 已加载成功；`null` 但上一行有值 = `notepad.js` 地址取不到或被拦
+- 首页右下角出现图标（手机 46px，桌面 54px），点开能弹面板；未登录时显示「本地保存 · 未登录」，齿轮隐藏
+- 点「完成初始化」设密码后，显示「已登录 · 已同步」，齿轮出现，写一条笔记刷新页面还在
+- Console 不应再有 `Unexpected token '<'`；有就说明 `.js` 文件里混进了 HTML 标签
 
 ## 四、建议加上 HTTPS 反代
 
@@ -494,7 +535,27 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
    - `Mixed Content ... blocked` → https 页面加载了 http 脚本
    - `blocked by CORS policy` → `ALLOW_ORIGINS` 没包含导航站来源
 4. Console 里敲 `document.querySelector('#sj-note-fab')`：返回 `null` = 脚本压根没执行；返回元素 = 已经注入，只是被页面样式盖住了。
-5. 确认保存真的生效：宿主机 `./Sun-Panel/conf/custom/index.js` 里应该有那两行 `<script>`，没有就是没点保存或贴错了栏位。
+5. 确认文件真的换掉了：`ls -l /vol1/1000/Docker/Sun-Panel/Sun-Panel/conf/custom/index.js` 看大小和修改时间，`head -3` 应该看到注释或 JS 代码，**不能是 `<script>`**。
+
+**报「代码不完整，请检查开始/结束标识或括号、标签是否闭合」或「格式不匹配」**
+
+这是编辑器在校验它自己那套格式，不是你的代码语法错了。按可能性排：
+
+| 你当时在哪贴 | 它期望的内容 | 怎么办 |
+| --- | --- | --- |
+| Helper「自由组件 → 添加自定义组件」的「组件URL」框 | 一个可访问的地址 | 别在这儿贴代码，改走注入方式 A 直接改文件 |
+| Helper 的模块编辑器 | 一对 `/* … Start: 名称 */ … /* … End: 名称 */` 包裹的完整单元 | 首尾名称必须一模一样；只能放完整自包含的代码，不能放别人函数体里的半截 |
+| 已经贴坏的 `index.js` | 整份文件标记成对 | 先清空或删掉这个文件再写，否则每次保存都在校验一份已经坏掉的文件，单段再正确也过不了 |
+
+判断技巧：新建一个空文件，只贴 `/* Sun-Panel-Helper JS Start: t */var a=1;/* Sun-Panel-Helper JS End: t */`。这行还报错，就是框或文件状态坏了，直接换文件路线。
+
+**Console 报 `Uncaught SyntaxError: Unexpected token '<'`**
+
+`.js` 文件里混进了 HTML。最常见是把 `<script>window.SunNoteConfig = {...}</script>` 原样粘进了 `conf/custom/index.js`——这个文件是按脚本加载的，`<` 一出现整份文件就不再执行，后面所有模块（包括本来正常的）一起失效。删掉标签，用第三节「纯 JS」那段替代。
+
+**Helper 保存后注入又没了**
+
+Helper 会把整份 `index.js` 按自己的模块列表重新生成，你手写进去的段落不在它的清单里，保存一次就被覆盖（文件体积会明显变小，比如从 54.9 KB 掉回 35.9 KB）。确认美化效果稳定后就把 `Sun-Panel-Helper` 容器停掉，或者在它的编辑页里不要点保存。
 
 **拉镜像报 `read tcp ...:443: connection reset by peer`**
 
