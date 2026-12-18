@@ -1,0 +1,74 @@
+# 拾光随手记 + Sun-Panel 合并部署（一份 compose 管两个容器）
+#
+# 用法：
+#   1) 把整个仓库放到服务器上，例如 /opt/suishouji
+#   2) cd /opt/suishouji
+#   3) docker compose -f docker-compose.sun-panel.yml up -d --build
+#   4) 浏览器打开 http://服务器IP:3002 是导航站，http://服务器IP:8099 是随手记演示页
+#
+# 不用合并部署的话，用仓库里的 docker-compose.yml 单独跑随手记即可。
+
+services:
+  # ---------- 随手记服务端（零依赖 Node，自带前端脚本） ----------
+  suishouji:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: suishouji:1.1.0
+    container_name: suishouji
+    restart: unless-stopped
+    # 和 Sun-Panel 一样用 host 网络：反代、跨容器访问都不用记 IP
+    network_mode: host
+    environment:
+      TZ: "Asia/Shanghai"
+      PORT: "8099"
+      # 只填密码登录时比对哪个账号（站点上不显示用户名）
+      DEFAULT_USER: "admin"
+      SINGLE_USER: "admin"
+      # 允许哪个导航站页面调用接口；同域反代（/suishouji/）时这行可以不管
+      ALLOW_ORIGINS: "https://dh.073877.xyz"
+      TOKEN_TTL: "604800"
+      # 数据目录固定为 /data（对应下面的卷），页面上不能改
+      DATA_DIR: "/data"
+      # 可选：固定登录密钥。不填就首次启动自动生成 /data/secret.key（推荐留空）
+      # TOKEN_SECRET: "改成你自己的长随机串"
+    volumes:
+      - ./data:/data
+
+  # ---------- Sun-Panel 导航站 ----------
+  Sun-Panel:
+    image: hslr/sun-panel:latest
+    container_name: Sun-Panel
+    restart: always
+    # host 网络：容器直接用宿主机端口，避免 IPv6 / 反代找不到容器
+    network_mode: host
+    environment:
+      TZ: "Asia/Shanghai"
+      # 端口就是宿主机端口；改了记得同步改反代和下面的访问地址
+      PORT: "3002"
+    volumes:
+      # 配置、数据库、自定义 JS/CSS 都在这个目录里（custom 是它的子目录，不用重复挂）
+      - ./Sun-Panel/conf:/app/conf
+      # 运行日志（不想看日志可以删掉这行）
+      - ./Sun-Panel/runtime:/app/runtime
+      # 想让 Sun-Panel 的「Docker 管理」卡片能用才需要；挂了等于把宿主机 docker 交出去，谨慎
+      # - /var/run/docker.sock:/var/run/docker.sock
+
+  # ---------- 可选：Sun-Panel-Helper（美化 / 备份 / 自定义 JS 模块） ----------
+  # 只用 Sun-Panel 自带的「全局设置 → 自定义 JS」就不用这个容器，整段删掉即可
+  Sun-Panel-Helper:
+    image: madrays/sun-panel-helper:latest
+    container_name: Sun-Panel-Helper
+    restart: always
+    network_mode: host
+    depends_on:
+      - Sun-Panel
+    environment:
+      TZ: "Asia/Shanghai"
+      BACKEND_PORT: "33001"
+      FRONTEND_PORT: "33002"
+    volumes:
+      # 和 Sun-Panel 共用自定义目录，Helper 里加的模块才能落到导航站上
+      - ./Sun-Panel/conf/custom:/app/backend/custom
+      - ./Sun-Panel-Helper/data:/app/backend/data
+      - ./Sun-Panel-Helper/backups:/app/backend/backups

@@ -7,6 +7,10 @@ data/
 instance.json
 server/instance.json
 
+# ===== 合并部署时 Sun-Panel / Helper 的运行时数据 =====
+Sun-Panel/
+Sun-Panel-Helper/
+
 # ===== 草稿与测试实例 =====
 草稿/
 

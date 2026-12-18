@@ -26,6 +26,7 @@ suishouji/
 │   ├── package.json
 │   └── Dockerfile
 ├── docker-compose.yml
+├── docker-compose.sun-panel.yml   # 和 Sun-Panel 合并部署用
 └── 本地测试.html           # 模拟 Sun-Panel 背景的联调页
 ```
 
@@ -41,19 +42,66 @@ node server.js
 打开 <http://127.0.0.1:8099>（自带演示页）。**第一次打开会直接弹引导**：只设访问密码（长度随意，只要别忘），点「完成初始化」就自动登录了。
 数据默认落在 `server/data/`，重启不丢。
 
-## 二、部署到服务器
+## 二、Docker 部署（完整步骤）
 
-**方式 A：Docker（推荐，和 Sun-Panel 放一起）**
+需要：Linux 服务器（1 核 512M 就够跑）、Docker 20+ 与 `docker compose` 插件（`docker compose version` 能出版本号即可）。
+
+**第 1 步：把代码放到服务器上**
+
+```bash
+cd /opt
+git clone https://github.com/你的账号/suishouji.git
+cd suishouji
+```
+
+不方便用 git 也可以直接把整个目录 scp 上去，效果一样。
+
+**第 2 步：起容器**
 
 ```bash
 docker compose up -d --build
 ```
 
-- 端口 `8099`，数据挂在 `./data`（容器内 `/data`），重建容器不丢数据
-- **首次部署不用配密码**：起来后打开页面按引导设密码即可
-- 想换账号：用 `node adduser.js`，或删掉 `data/users.json` 重启重新走引导
+第一次会拉 `node:20-alpine` 并构建镜像（约 1 分钟）。国内拉镜像慢的话，先在 `/etc/docker/daemon.json` 配好镜像加速再执行。
 
-**方式 B：裸 Node**
+**第 3 步：设访问密码**
+
+浏览器打开 `http://服务器IP:8099`，第一次会自动弹引导，**只要填一个访问密码**（长度随意，别忘就行），点「完成初始化」即自动登录。密码之后能在面板右上角齿轮 →「密码」页改。
+
+**第 4 步：确认状态**
+
+```bash
+docker compose ps                        # suishouji 应该是 Up
+docker compose logs -f suishouji         # 看启动日志，Ctrl+C 退出
+curl http://127.0.0.1:8099/api/health    # 返回 {"ok":true,...} 就通了
+```
+
+**数据在哪、怎么备份**
+
+| 宿主机目录 | 容器内 | 内容 |
+| --- | --- | --- |
+| `./data` | `/data` | `notes.json`（全部笔记）、`users.json`、`config.json`、`secret.key`、`uploads/`（上传的图片） |
+
+备份就是把整个 `./data` 打一个包；换服务器时把 `./data` 拷到新机器同位置，`docker compose up -d` 起来即恢复，登录状态都不会丢。
+
+**升级 / 改代码**
+
+```bash
+git pull
+docker compose up -d --build      # 只重建随手记，数据不动
+```
+
+**常见问题**
+
+| 现象 | 处理 |
+| --- | --- |
+| `port is already allocated` | 8099 被占用，改 `docker-compose.yml` 里的端口映射或停掉占用的程序 |
+| 打开页面没弹引导、直接进面板 | 之前初始化过，`data/config.json` 里有 `initialized` 标记；想重来就删掉 `./data` 再起 |
+| 忘记密码 | `docker compose exec suishouji node adduser.js admin 新密码`，然后 `docker compose restart suishouji` |
+| 上传图片 413 | 反代（nginx）默认 1M 限制，加 `client_max_body_size 8m;` |
+| 容器起来但数据没了 | 卷没挂上，检查 `./data` 是否被 `docker compose down -v` 之类清掉 |
+
+**方式 B：裸 Node（不用 Docker）**
 
 ```bash
 npm i -g pm2
@@ -61,22 +109,65 @@ pm2 start server/server.js --name suishouji
 pm2 save
 ```
 
-## 三、挂到 Sun-Panel 页面
+数据默认落在 `server/data/`，同样可备份、可迁移。
 
-先确认服务端能被浏览器访问到，例如 `http://你的服务器IP:8099/notepad.js`。
+## 三、接到 Sun-Panel 上（设置教程）
 
-**方式 A：Sun-Panel 的「自定义代码 / 自定义脚本」**
+前提：`http://服务器IP:8099/notepad.js` 在浏览器里能打开（说明服务端对外可达，且没被反代拦）。
 
-```html
-<script>window.SunNoteConfig = { apiBase: 'http://你的服务器:8099/api', title: '拾光随手记' };</script>
-<script src="http://你的服务器:8099/notepad.js"></script>
+**情况一：和导航站同域反代（推荐，不用管跨域）**
+
+nginx 里给导航站加一条子路径：
+
+```nginx
+location /suishouji/ {
+    proxy_pass http://127.0.0.1:8099/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    client_max_body_size 8m;
+}
 ```
 
-不写 `SunNoteConfig` 也可以：脚本会按自己加载的地址自动推导接口地址。
+注入时 `apiBase` 用相对路径即可：
 
-**方式 B：Sun-Panel-Helper 里加一个自定义 JS 模块**
+```html
+<script>window.SunNoteConfig = { apiBase: '/suishouji/api', title: '拾光随手记', blog: 'https://blog.073877.xyz/' };</script>
+<script src="/suishouji/notepad.js"></script>
+```
 
-把上面两行贴进模块内容即可。注意**先停用原来的 `markdown-editor` 模块**，否则页面上会出现两个随手记按钮。
+**情况二：随手记单独一个域名 / 单独端口**
+
+比如随手记在 `https://note.073877.xyz`，导航站在 `https://dh.073877.xyz`，这是两个源，要两件事：
+
+1. 随手记这边允许导航站来调接口：`ALLOW_ORIGINS=https://dh.073877.xyz`（写在 compose 的 environment 里，改完重启容器）。
+2. 注入里写绝对地址：
+
+```html
+<script>window.SunNoteConfig = { apiBase: 'https://note.073877.xyz/api', title: '拾光随手记' };</script>
+<script src="https://note.073877.xyz/notepad.js"></script>
+```
+
+**注入方式 A：Sun-Panel 自带的「自定义 JS」（V2 推荐）**
+
+1. 用管理员进导航站 → 左下角 **系统应用** → **全局设置**。
+2. 找到 **自定义 JS / CSS** 区块，JS 那一栏对应容器内 `/app/conf/custom/index.js`（宿主机就是 `./Sun-Panel/conf/custom/index.js`）。
+3. 把上面那两行 `<script>` 粘进去，点「保存」。
+4. 刷新首页，右下角出现白色笔记本图标就成功了；点开面板登录一次（只填密码）。
+
+**注入方式 B：Sun-Panel-Helper（用它的自定义 JS 模块）**
+
+1. 打开 Helper 前端（默认 `http://服务器IP:33002`），进「自定义 JS」模块，新建一个，内容贴同样两行，保存。
+2. **务必先把 Helper 里原来的 `markdown-editor`（随手记）模块停用**——否则页面上会出现两个图标，一个连的是 Helper 私有后端，笔记不落在你这里。
+
+**注入方式 C：个性化设置 → 页脚自定义**
+
+在 `</head>` 前面贴 `<script>`。部分版本出于安全会过滤页脚里的 script 标签，保存后刷新没效果就回到方式 A。
+
+**自检清单**
+
+- 首页右下角出现图标（手机上是 46px，桌面 54px），位置离底边一段距离
+- 点开能弹面板，未登录时左上角显示「本地保存 · 未登录」，齿轮隐藏
+- 登录后显示「已登录 · 已同步」，齿轮出现，写一条笔记刷新页面还在
 
 ## 四、建议加上 HTTPS 反代
 
@@ -186,6 +277,7 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | --- | --- |
 | `server/data/`、`data/`、`*.key`、`uploads/` | 笔记、账号哈希、token 密钥、用户上传的图片，属于运行时数据 |
 | `草稿/` | 联调用的临时文件，不进版本库 |
+| `Sun-Panel/`、`Sun-Panel-Helper/` | 合并部署时导航站和 Helper 的配置、数据库、日志 |
 
 推到你自己的仓库（GitHub / Gitee 都行）：
 
@@ -195,3 +287,74 @@ git push -u origin main
 ```
 
 换机器或重新部署时，`git clone` 下来只有源码，运行时数据仍然只在你服务器的 `./data` 里，两边互不干扰——这也是把数据从仓库里排除的原因。
+
+## 十二、和 Sun-Panel 合并部署（一份 compose 管两个容器）
+
+仓库里带了 `docker-compose.sun-panel.yml`：一块把**随手记 + Sun-Panel +（可选）Sun-Panel-Helper** 写在一起，一条命令起全套。
+
+**目录长这样**
+
+```
+/opt/suishouji/
+├── client/  server/  README.md ...
+├── data/                 # 随手记的笔记、账号、图片（自动生成）
+├── Sun-Panel/
+│   ├── conf/             # 导航站的配置、数据库、custom/index.js
+│   └── runtime/          # 导航站日志
+├── Sun-Panel-Helper/     # 用 Helper 时才生成
+│   ├── data/
+│   └── backups/
+└── docker-compose.sun-panel.yml
+```
+
+**启动**
+
+```bash
+cd /opt/suishouji
+docker compose -f docker-compose.sun-panel.yml up -d --build
+```
+
+起来以后：
+
+| 地址 | 是什么 |
+| --- | --- |
+| `http://服务器IP:3002` | Sun-Panel 导航站 |
+| `http://服务器IP:8099` | 随手记演示页（顺便设访问密码） |
+| `http://服务器IP:33002` | Helper 前端（compose 里没删这段时才有） |
+
+**两个容器都用 host 网络，所以注意**
+
+- 端口就是宿主机端口，compose 里不要写 `ports`（写了也不生效）；`PORT` 环境变量才是真正的监听端口。
+- Sun-Panel 改端口要同时改三处：`PORT`、反代、访问地址。
+- 好处是不用记容器 IP，nginx 反代统一 `proxy_pass http://127.0.0.1:端口` 就行。
+- `host` 网络只有 **Linux** 上成立；Windows / macOS 的 Docker Desktop 不支持，那种情况下把两个服务的 `network_mode: host` 换成 `ports: ["3002:3002"]` / `["8099:8099"]`。
+
+**已经单独跑着 Sun-Panel 的，怎么并进来**
+
+```bash
+# 1) 先停旧的（目录别删，数据都在里面）
+docker compose -f 你原来的compose.yml down
+# 2) 把原来的 conf / runtime 目录搬成 ./Sun-Panel/conf、./Sun-Panel/runtime
+mkdir -p /opt/suishouji/Sun-Panel
+mv /原来路径/conf /opt/suishouji/Sun-Panel/conf
+mv /原来路径/runtime /opt/suishouji/Sun-Panel/runtime
+# 3) 用合并文件起
+cd /opt/suishouji && docker compose -f docker-compose.sun-panel.yml up -d --build
+```
+
+登录状态、分组、壁纸都跟着 `conf` 走，不用重新配。
+
+**几个可以按需砍掉的东西**
+
+- 不要 Helper：把 `Sun-Panel-Helper` 整段删掉，注入用 Sun-Panel 自带「全局设置 → 自定义 JS」就够了。
+- 不需要 Docker 管理卡片：注释掉 `/var/run/docker.sock` 那行。挂上它相当于把宿主机 Docker 的控制权交给容器，只在自己可信的机器上开。
+- 想让导航站直接反向代理随手记：给 Sun-Panel 前面的 nginx 加第三节那段 `location /suishouji/`，注入就用 `/suishouji/api`，跨域都不用配。
+
+**更新**
+
+```bash
+cd /opt/suishouji && git pull
+docker compose -f docker-compose.sun-panel.yml up -d --build
+```
+
+只重建有改动的镜像，`data/`、`Sun-Panel/conf` 都在宿主机上，不会被动。
