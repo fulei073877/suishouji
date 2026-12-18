@@ -1234,6 +1234,18 @@
           return toast('JSON 解析失败');
         }
       }
+      // Markdown：若含多个一级标题（导出备份形态），按标题拆成多条
+      var parts = text.split(/^\s*#\s+/m).filter(function (s) { return s.trim(); });
+      if (parts.length > 1) {
+        parts.forEach(function (seg) {
+          var nl = seg.indexOf('\n');
+          var h = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
+          var body = nl >= 0 ? seg.slice(nl + 1) : '';
+          state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: h || '导入的笔记', content: body.replace(/^\s*\n/, ''), createdAt: Date.now(), updatedAt: Date.now(), local: true });
+        });
+        renderList();
+        return toast('导入了 ' + parts.length + ' 条，登录后自动上传');
+      }
       var title = file.name.replace(/\.(md|markdown|txt)$/i, '');
       state.notes.unshift({ id: 'local_' + Date.now(), title: title, content: text, createdAt: Date.now(), updatedAt: Date.now(), local: true });
       selectNote(state.notes[0].id);
