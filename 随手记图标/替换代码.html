@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>随手记图标 · 替换代码</title>
+<style>
+  body{margin:0;background:#2b2f45;color:#e9ecf5;font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:26px 30px 60px}
+  h1{font-size:17px;margin:0 0 4px}
+  .muted{font-size:12px;opacity:.62;margin-bottom:22px}
+  h2{font-size:13px;margin:26px 0 10px;color:#ffd98a;font-weight:600}
+  pre{margin:0;background:#1e2133;border:1px solid #343a55;border-radius:10px;padding:14px 16px;
+      font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.7;overflow-x:auto;color:#d8e2ff}
+  .demo{position:relative;height:170px;border-radius:12px;margin-top:10px;overflow:hidden;
+        background:linear-gradient(150deg,#3b4fb8 0%,#6a63c9 46%,#9b8ad4 100%)}
+
+  /* ===== 下面这段就是要加进站点样式表的 CSS（或合并进现有 .floating-button 规则） ===== */
+  .floating-button .note-icon{
+    width:48px; height:48px; color:#fff;
+    filter:drop-shadow(0 2px 4px rgba(0,0,0,.2));
+    animation:noteAnimation 3s ease-in-out infinite;
+    transform-origin:center;
+  }
+  .floating-button:hover .note-icon{ animation-play-state:paused; }
+
+  .demo .floating-button{
+    position:absolute; bottom:40px; right:0;
+    width:70px; height:70px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; filter:drop-shadow(0 0 10px rgba(255,255,255,.3));
+    transition:transform .25s ease;
+  }
+  @keyframes noteAnimation{
+    0%{transform:translateY(0) rotate(0)}
+    25%{transform:translateY(-5px) rotate(-5deg)}
+    50%{transform:translateY(0) rotate(0)}
+    75%{transform:translateY(-3px) rotate(3deg)}
+    100%{transform:translateY(0) rotate(0)}
+  }
+</style>
+</head>
+<body>
+<h1>随手记图标 · 替换代码</h1>
+<div class="muted">把右下角 <code>#openNotepad</code> 里的图标字体字形换成内联 SVG。位置、点击区、动效全部沿用原站。</div>
+
+<h2>1. HTML：替换原来的 span</h2>
+<pre>&lt;!-- 原来 --&gt;
+&lt;div class="floating-button" id="openNotepad"&gt;
+  &lt;span class="mdi mdi-notebook-edit"&gt;&lt;/span&gt;
+&lt;/div&gt;
+
+&lt;!-- 换成 --&gt;
+&lt;div class="floating-button" id="openNotepad"&gt;
+  &lt;svg class="note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"&gt;
+    &lt;defs&gt;
+      &lt;mask id="noteGap"&gt;
+        &lt;rect width="24" height="24" fill="#fff"/&gt;
+        &lt;path d="M12.6 21 15.89 19.77 19.99 15.67 17.94 13.62 13.84 17.72Z"
+              fill="none" stroke="#000" stroke-width="4.6" stroke-linejoin="round"/&gt;
+      &lt;/mask&gt;
+    &lt;/defs&gt;
+    &lt;g mask="url(#noteGap)"&gt;
+      &lt;rect x="6" y="3" width="10.6" height="17" rx="2.4"/&gt;
+      &lt;path d="M4.2 8h1.8M4.2 12h1.8M4.2 16h1.8"/&gt;
+      &lt;path d="M9.4 8.4h4.8M9.4 11.8h3.2"/&gt;
+    &lt;/g&gt;
+    &lt;path d="M12.6 21 15.89 19.77 19.99 15.67 17.94 13.62 13.84 17.72Z"/&gt;
+  &lt;/svg&gt;
+&lt;/div&gt;</pre>
+
+<h2>2. CSS：把原来 span 的规则换掉</h2>
+<pre>/* 原来：.floating-button span{ font-size:48px; ... animation:noteAnimation 3s ... } */
+.floating-button .note-icon{
+  width:48px; height:48px; color:#fff;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.2));
+  animation:noteAnimation 3s ease-in-out infinite;   /* 关键帧不用改 */
+  transform-origin:center;
+}
+.floating-button:hover .note-icon{ animation-play-state:paused; }</pre>
+
+<h2>3. 效果</h2>
+<div class="demo">
+  <div class="floating-button" id="openNotepad">
+    <svg class="note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <defs><mask id="noteGap"><rect width="24" height="24" fill="#fff"/>
+        <path d="M12.6 21 15.89 19.77 19.99 15.67 17.94 13.62 13.84 17.72Z" fill="none"
+              stroke="#000" stroke-width="4.6" stroke-linejoin="round"/></mask></defs>
+      <g mask="url(#noteGap)">
+        <rect x="6" y="3" width="10.6" height="17" rx="2.4"/>
+        <path d="M4.2 8h1.8M4.2 12h1.8M4.2 16h1.8"/>
+        <path d="M9.4 8.4h4.8M9.4 11.8h3.2"/>
+      </g>
+      <path d="M12.6 21 15.89 19.77 19.99 15.67 17.94 13.62 13.84 17.72Z"/>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

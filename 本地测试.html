@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拾光随手记 · 本地测试页</title>
+<style>
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:#fff;
+    background:
+      radial-gradient(120% 90% at 92% 0%, #d98a76 0%, rgba(217,138,118,0) 52%),
+      radial-gradient(110% 80% at 8% 18%, #4b6fd6 0%, rgba(75,111,214,0) 58%),
+      linear-gradient(150deg,#3b4fb8 0%,#6a63c9 46%,#9b8ad4 100%);
+  }
+  .hint{position:fixed;left:34px;top:30px;font-size:12.5px;line-height:1.9;opacity:.72;max-width:520px}
+  .hint b{color:#ffe7a8}
+  .brand{position:fixed;left:0;right:0;top:120px;text-align:center;font-size:64px;font-style:italic;font-weight:700;
+    letter-spacing:2px;opacity:.9;font-family:Georgia,serif}
+</style>
+</head>
+<body>
+<div class="hint">
+  <b>拾光随手记 · 本地联调页</b><br>
+  这个页面模拟 Sun-Panel 首页的渐变背景，用来验证注入脚本的显示与保存。<br>
+  服务端：<code>http://127.0.0.1:8099</code><br>
+  第一次打开会引导你设访问密码；之后在面板右上角齿轮里改。
+  点右下角图标打开面板。
+</div>
+<div class="brand">FuLei</div>
+
+<script>window.SunNoteConfig = { apiBase: 'http://127.0.0.1:8099/api', title: '拾光随手记' };</script>
+<script src="http://127.0.0.1:8099/notepad.js"></script>
+</body>
+</html>
+

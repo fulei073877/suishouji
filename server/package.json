@@ -1,0 +1,13 @@
+{
+  "name": "suishouji-server",
+  "version": "1.1.0",
+  "private": true,
+  "description": "拾光随手记 · Sun-Panel 注入式笔记模块（服务端）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

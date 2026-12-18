@@ -1,0 +1,27 @@
+# ===== 运行时数据：绝不能进仓库 =====
+# 笔记、账号哈希、token 密钥、上传的图片都在这里
+server/data/
+data/
+**/secret.key
+**/uploads/
+instance.json
+server/instance.json
+
+# ===== 草稿与测试实例 =====
+草稿/
+
+# ===== 已弃用的前端依赖（Vditor 方案已回退，约 5MB）=====
+client/vendor/
+
+# ===== 依赖与构建产物 =====
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.log
