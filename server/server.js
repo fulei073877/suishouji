@@ -10,7 +10,10 @@
  * 要搬家就改 DATA_DIR 环境变量 + 把旧目录文件复制过去。
  *
  * 目录结构：
- *   <数据目录>/notes.json    笔记
+ *   <数据目录>/notes/            一条笔记一个 <id>.json（真正的数据源，可单独备份）
+ *   <数据目录>/notes.json        全部笔记的单文件快照（兼容老版本，每次保存同步更新）
+ *   <数据目录>/notes.json.bak    上一版快照
+ *   <数据目录>/notes-trash/      删掉的笔记文件挪到这里，想找回就挪回 notes/
  *   <数据目录>/users.json    账号（scrypt 加盐）
  *   <数据目录>/config.json   初始化标记、设置时间等
  *   <数据目录>/secret.key    token 签名密钥（首次启动自动生成；删掉等于全体下线）
@@ -32,7 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PORT = Number(process.env.PORT || 8099);
 const HOST = process.env.HOST || '0.0.0.0';
 const APP_DIR = __dirname;
@@ -65,15 +68,39 @@ function writeJSON(file, data) {
 }
 
 let dataDir = DATA_DIR;
-let notesFile, usersFile, secretFile, configFile, uploadsDir;
+let notesFile, notesDir, notesTrashDir, usersFile, secretFile, configFile, uploadsDir;
 
 function setPaths(dir) {
   dataDir = dir;
   notesFile = path.join(dir, 'notes.json');
+  notesDir = path.join(dir, 'notes');            // 一条笔记一个 json 文件
+  notesTrashDir = path.join(dir, 'notes-trash'); // 删除的笔记文件挪到这里，可手动改写恢复
   usersFile = path.join(dir, 'users.json');
   secretFile = path.join(dir, 'secret.key');
   configFile = path.join(dir, 'config.json');
   uploadsDir = path.join(dir, 'uploads');
+}
+
+/* 笔记 id → 单条笔记文件名（只留安全字符，避免路径穿越） */
+function noteFilePath(id) {
+  return path.join(notesDir, String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.json');
+}
+
+/* 读 notes/ 目录里所有单条笔记文件 */
+function readNotesFromDir() {
+  let names = [];
+  try {
+    names = fs.readdirSync(notesDir).filter((n) => /\.json$/i.test(n));
+  } catch (e) {
+    return [];
+  }
+  const out = [];
+  for (const n of names) {
+    const one = readJSON(path.join(notesDir, n), null);
+    if (one && typeof one === 'object' && !Array.isArray(one) && one.id) out.push(one);
+    else console.warn('[随手记] 跳过读不出来的笔记文件：' + n);
+  }
+  return out;
 }
 
 let users = {};
@@ -117,13 +144,38 @@ function loadAll() {
   const u = readJSON(usersFile, null);
   users = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
 
-  const raw = readJSON(notesFile, null);
-  db = raw && Array.isArray(raw.notes) ? raw : { notes: [] };
+  // 1) 首选：一条笔记一个 json 文件（notes/ 目录）
+  const fromDir = readNotesFromDir();
+  if (fromDir.length) {
+    db = { notes: fromDir };
+  } else {
+    // 2) 退回单文件 notes.json，读坏了再用 .bak
+    let raw = readJSON(notesFile, null);
+    if (!(raw && Array.isArray(raw.notes))) {
+      const bak = readJSON(notesFile + '.bak', null);
+      if (bak && Array.isArray(bak.notes) && bak.notes.length) {
+        raw = bak;
+        console.log('[随手记] notes.json 读不出来，已从 notes.json.bak 恢复');
+      }
+    }
+    db = raw && Array.isArray(raw.notes) ? raw : { notes: [] };
+    // 3) 老数据：单文件里有笔记但还没有分文件，自动拆成一条一个 json
+    if (db.notes.length) {
+      try {
+        persistNotes();
+        console.log('[随手记] 已把 ' + db.notes.length + ' 条笔记迁移为单条 json 文件（' + notesDir + '）');
+      } catch (e) { console.warn('[随手记] 迁移单条 json 失败：' + e.message); }
+    }
+  }
 
   const c = readJSON(configFile, null);
   config = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
 
   secret = loadSecret();
+
+  // 单用户部署：历史上 owner 丢了、或者换了账号名的笔记，统一归到唯一账号，
+  // 否则「数据明明还在，列表却是空的」
+  adoptOrphanNotes();
 
   // 老版本升级上来的实例：已经有账号但没写初始化标记 → 视为已初始化，不弹引导
   if (config.initialized !== true && Object.keys(users).length) {
@@ -137,8 +189,70 @@ function saveConfig() {
   writeJSON(configFile, config);
 }
 
+/* 笔记归属判断：老数据可能没写 owner，单账号部署时也不会因为换过账号名就"整库消失" */
+function visibleTo(n, u) {
+  if (!n) return false;
+  if (!n.owner) return true;
+  if (n.owner === u) return true;
+  return Object.keys(users).length <= 1;
+}
+
+/* 启动时把"没归属 / 归属到不存在账号"的笔记认领给唯一账号 */
+function adoptOrphanNotes() {
+  const names = Object.keys(users);
+  if (names.length !== 1) return;
+  const me = names[0];
+  let changed = 0;
+  db.notes.forEach((n) => {
+    if (!n || !n.id) return;
+    if (!n.owner || (n.owner !== me && !users[n.owner])) { n.owner = me; changed++; }
+  });
+  if (changed) {
+    try {
+      persistNotes();
+      console.log('[随手记] 已把 ' + changed + ' 条失去归属的笔记归到账号 ' + me);
+    } catch (e) { console.warn('[随手记] 认领旧笔记失败：' + e.message); }
+  }
+}
+
 function persistNotes() {
+  // 1) 单文件快照（兼容老版本 / 方便整体拷走），写前留一份上一版
+  try {
+    if (fs.existsSync(notesFile)) fs.copyFileSync(notesFile, notesFile + '.bak');
+  } catch (e) { console.warn('[随手记] 备份 notes.json 失败：' + e.message); }
   writeJSON(notesFile, db);
+
+  // 2) 一条笔记一个 json 文件：真正的数据源，坏一条不影响其它
+  try {
+    fs.mkdirSync(notesDir, { recursive: true });
+  } catch (e) {
+    console.warn('[随手记] 建不了 ' + notesDir + '（' + e.code + '），本次只写 notes.json');
+    return;
+  }
+  const keep = new Set();
+  for (const n of db.notes) {
+    const f = noteFilePath(n.id);
+    try {
+      writeJSON(f, n);
+      keep.add(path.basename(f));
+    } catch (e) {
+      console.warn('[随手记] 写笔记文件失败 ' + f + '：' + e.message);
+    }
+  }
+
+  // 3) 被删除的笔记文件不硬删，挪进 notes-trash，想找回就挪回来
+  let names = [];
+  try { names = fs.readdirSync(notesDir).filter((n) => /\.json$/i.test(n)); } catch (e) { return; }
+  for (const n of names) {
+    if (keep.has(n)) continue;
+    try {
+      fs.mkdirSync(notesTrashDir, { recursive: true });
+      const target = path.join(notesTrashDir, n.replace(/\.json$/i, '') + '.' + Date.now() + '.json');
+      fs.renameSync(path.join(notesDir, n), target);
+    } catch (e) {
+      console.warn('[随手记] 挪走旧笔记文件失败 ' + n + '：' + e.message);
+    }
+  }
 }
 
 function isInitialized() {
@@ -313,6 +427,7 @@ function publicNote(n) {
     content: n.content,
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
+    shareId: n.shareId || '',
   };
 }
 
@@ -361,6 +476,21 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-cache',
+        ...corsHeaders(req),
+      });
+      res.end(buf);
+    });
+    return;
+  }
+
+  // 站点图标（浏览器还会顺手请求 /favicon.ico，一起给它，避免 404）
+  if (pathname === '/icon.svg' || pathname === '/favicon.ico' || pathname === '/favicon.svg') {
+    const iconFile = path.join(APP_DIR, '..', 'client', 'icon.svg');
+    fs.readFile(iconFile, (err, buf) => {
+      if (err) return send(res, req, 404, { error: '图标不存在' });
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=86400',
         ...corsHeaders(req),
       });
       res.end(buf);
@@ -456,6 +586,28 @@ const server = http.createServer(async (req, res) => {
     return send(res, req, 200, { token: signToken(username), username, expiresIn: TOKEN_TTL });
   }
 
+  // 分享页（公开只读）：/s/<shareId>
+  const sharePage = pathname.match(/^\/s\/([\w-]+)$/);
+  if (sharePage && method === 'GET') {
+    const file = path.join(APP_DIR, '..', 'client', 'share.html');
+    if (!fs.existsSync(file)) return send(res, req, 404, { error: '分享页文件不存在' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(fs.readFileSync(file));
+    return;
+  }
+
+  // 公开分享读取（不需要登录）：只给标题 + 正文
+  const pubShareEarly = pathname.match(/^\/api\/share\/([\w-]+)$/);
+  if (pubShareEarly && method === 'GET') {
+    const note = db.notes.find((n) => n.shareId && n.shareId === pubShareEarly[1]);
+    if (!note) return send(res, req, 404, { error: '这个分享链接已失效' });
+    return send(res, req, 200, {
+      title: note.title || '未命名笔记',
+      content: note.content || '',
+      updatedAt: note.updatedAt,
+    });
+  }
+
   // 以下接口都需要登录
   const auth = verifyToken(bearer(req));
   if (pathname.startsWith('/api/')) {
@@ -539,10 +691,17 @@ const server = http.createServer(async (req, res) => {
   /* ---- 笔记 ---- */
 
   if (pathname === '/api/notes' && method === 'GET') {
+    let dirty = 0;
     const notes = db.notes
-      .filter((n) => n.owner === auth.u)
+      .filter((n) => {
+        if (!visibleTo(n, auth.u)) return false;
+        // 顺手认领没归属的老笔记，避免"看得见文件、看不见列表"
+        if (n.owner !== auth.u) { n.owner = auth.u; dirty++; }
+        return true;
+      })
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map(publicNote);
+    if (dirty) persistNotes();
     return send(res, req, 200, { notes });
   }
 
@@ -566,7 +725,7 @@ const server = http.createServer(async (req, res) => {
   const noteMatch = pathname.match(/^\/api\/notes\/([\w-]+)$/);
   if (noteMatch) {
     const id = noteMatch[1];
-    const note = db.notes.find((n) => n.id === id && n.owner === auth.u);
+    const note = db.notes.find((n) => n.id === id && visibleTo(n, auth.u));
     if (!note) return send(res, req, 404, { error: '笔记不存在' });
 
     if (method === 'GET') return send(res, req, 200, { note: publicNote(note) });
@@ -582,11 +741,39 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'DELETE') {
-      db.notes = db.notes.filter((n) => !(n.id === id && n.owner === auth.u));
+      db.notes = db.notes.filter((n) => !(n.id === id && visibleTo(n, auth.u)));
       persistNotes();
       return send(res, req, 200, { ok: true, id });
     }
   }
+
+  /* ---- 单篇分享（公开只读链接） ---- */
+
+  const shareMatch = pathname.match(/^\/api\/notes\/([\w-]+)\/share$/);
+  if (shareMatch) {
+    const id = shareMatch[1];
+    const note = db.notes.find((n) => n.id === id && visibleTo(n, auth.u));
+    if (!note) return send(res, req, 404, { error: '笔记不存在' });
+
+    if (method === 'POST') {
+      if (!note.shareId) note.shareId = 's' + crypto.randomBytes(9).toString('hex');
+      note.updatedAt = note.updatedAt;
+      persistNotes();
+      const proto = req.headers['x-forwarded-proto'] || 'http';
+      const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+      const base = proto + '://' + host;
+      return send(res, req, 200, { ok: true, shareId: note.shareId, url: base + '/s/' + note.shareId });
+    }
+
+    if (method === 'DELETE') {
+      delete note.shareId;
+      persistNotes();
+      return send(res, req, 200, { ok: true, shareId: '' });
+    }
+  }
+
+  // 公开读取：只给标题 + 正文，不给作者、不给其它笔记
+  if (pathname.startsWith('/api/share/')) return send(res, req, 404, { error: '这个分享链接已失效' });
 
   return send(res, req, 404, { error: '接口不存在' });
 });

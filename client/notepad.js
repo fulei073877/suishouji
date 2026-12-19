@@ -40,7 +40,8 @@
     standalone: false         // true：整页就是程序（不显示悬浮按钮，面板铺满）
   }, window.SunNoteConfig || {});
 
-  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft' };
+  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order' };
+  var dragState = { id: null, justDragged: false };
   var state = {
     notes: [],
     currentId: null,
@@ -114,6 +115,7 @@
     divider: '<path d="M4 12h16"/><path d="M7 7.4h10M7 16.6h10" opacity=".45"/>',
     eraser: '<path d="M8.6 20H20"/><path d="M15.3 4.7l4 4a1.5 1.5 0 0 1 0 2.2l-7.9 8H7.1L3.8 15.6a1.5 1.5 0 0 1 0-2.2l9.3-8.7a1.5 1.5 0 0 1 2.2 0Z"/><path d="M9.1 9.3l6.4 6.4"/>',
     globe: '<circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path d="M12 3.6c2.2 2.3 3.3 5.1 3.3 8.4s-1.1 6.1-3.3 8.4c-2.2-2.3-3.3-5.1-3.3-8.4S9.8 5.9 12 3.6Z"/>',
+    share: '<circle cx="18" cy="5.4" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.6" r="2.6"/><path d="M8.3 10.7l7.4-4M8.3 13.3l7.4 4"/>',
     panel: '<rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2.6"/><path d="M9.4 4.6v14.8"/>'
   };
   function icon(name, size) {
@@ -214,6 +216,10 @@
     'transition:background-color .13s,border-color .13s;margin-bottom:2px;}',
     '.sj-item:hover{background:var(--sj-surface);}',
     '.sj-item.sj-active{background:var(--sj-surface-2);border-color:var(--sj-border-2);}',
+    '.sj-item[draggable="true"]{cursor:grab;}',
+    '.sj-item.sj-dragging{opacity:.45;cursor:grabbing;background:var(--sj-surface-2);}',
+    '.sj-item.sj-drop-before{box-shadow:inset 0 2px 0 var(--sj-accent,#4c8bf5);}',
+    '.sj-item.sj-drop-after{box-shadow:inset 0 -2px 0 var(--sj-accent,#4c8bf5);}',
     '.sj-item-title{font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
     '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sj-text-3);margin-top:2px;}',
     '.sj-item-ex{font-size:11.5px;color:var(--sj-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;}',
@@ -418,7 +424,7 @@
       '    <div class="sj-spacer"></div>',
       '    <button class="sj-btn sj-icon-only" id="sj-toggle-side" title="收起 / 展开笔记列表">' + icon('panel') + '</button>',
       '    <button class="sj-btn sj-icon-only" id="sj-import-btn" title="导入 Markdown">' + icon('upload') + '</button>',
-      '    <button class="sj-btn sj-icon-only" id="sj-export-btn" title="导出">' + icon('download') + '</button>',
+      '    <button class="sj-btn sj-icon-only" id="sj-export-btn" title="导出当前笔记（.md）">' + icon('download') + '</button>',
       '    <button class="sj-btn sj-icon-only" id="sj-set-btn" title="后台设置" style="display:none">' + icon('gear') + '</button>',
       '    <button class="sj-btn" id="sj-login-btn">' + icon('user', 16) + '<span id="sj-login-text">登录</span></button>',
       '    <button class="sj-btn sj-icon-only" id="sj-close-btn" title="关闭（Esc）">' + icon('close') + '</button>',
@@ -438,6 +444,7 @@
       '          <button id="sj-mode-btn" data-mode="edit" class="sj-on">' + icon('pencil', 14) + '编辑</button>',
       '        </div>',
       '        <button class="sj-btn sj-icon-only" id="sj-save-btn" title="保存（Ctrl+S）">' + icon('save') + '</button>',
+      '        <button class="sj-btn sj-icon-only" id="sj-share-btn" title="分享这篇（生成只读链接）">' + icon('share') + '</button>',
       '        <button class="sj-btn sj-icon-only" id="sj-del-btn" title="删除当前笔记">' + icon('trash') + '</button>',
       '      </div>',
       '      <div class="sj-toolbar" id="sj-toolbar">',
@@ -489,6 +496,18 @@
       '  <h4>删除这条笔记？</h4><p id="sj-del-name">删除后无法恢复。</p>',
       '  <div class="sj-modal-actions"><button class="sj-btn" data-close>取消</button>',
       '  <button class="sj-btn sj-primary" id="sj-del-confirm">删除</button></div>',
+      '</div></div>',
+
+      '<div class="sj-modal" id="sj-share-modal"><div class="sj-modal-box">',
+      '  <h4>分享这篇笔记</h4>',
+      '  <p>生成一个只读链接：别人打开只能看到标题和正文（左边目录、右边文章），看不到编辑器，也改不了。</p>',
+      '  <div class="sj-field"><label>分享链接</label><input id="sj-share-url" type="text" readonly placeholder="点下面生成"></div>',
+      '  <div class="sj-set-hint" id="sj-share-hint">链接里带随机码，取消分享后立即失效。</div>',
+      '  <div class="sj-modal-actions">',
+      '    <button class="sj-btn" id="sj-share-stop">取消分享</button>',
+      '    <button class="sj-btn" data-close>关闭</button>',
+      '    <button class="sj-btn sj-primary" id="sj-share-copy">复制链接</button>',
+      '  </div>',
       '</div></div>',
 
       '<div class="sj-modal" id="sj-set-modal"><div class="sj-modal-box sj-setbox">',
@@ -587,6 +606,7 @@
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
       'sj-set-name', 'sj-set-name-save',
+      'sj-share-btn', 'sj-share-modal', 'sj-share-url', 'sj-share-hint', 'sj-share-copy', 'sj-share-stop',
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
       'sj-pop'
     ].forEach(function (id) { els[id] = $('#' + id); });
@@ -658,11 +678,28 @@
     return state.notes.filter(function (n) { return n.id === state.currentId; })[0] || null;
   }
 
+  function readOrder() {
+    try { var a = JSON.parse(localStorage.getItem(LS.order) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function writeOrder(ids) {
+    try { localStorage.setItem(LS.order, JSON.stringify(ids || [])); } catch (e) {}
+  }
+
   function renderList() {
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
       if (!q) return true;
       return (n.title || '').toLowerCase().indexOf(q) >= 0 || (n.content || '').toLowerCase().indexOf(q) >= 0;
+    });
+
+    // 自定义排序：拖动过的笔记按保存的顺序排，新笔记（未记录顺序）排在最前
+    var order = readOrder();
+    notes.sort(function (a, b) {
+      var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+      if (ia < 0 && ib < 0) return (b.updatedAt || 0) - (a.updatedAt || 0);
+      if (ia < 0) return -1;
+      if (ib < 0) return 1;
+      return ia - ib;
     });
 
     if (!notes.length) {
@@ -673,7 +710,7 @@
     }
 
     els['sj-list'].innerHTML = notes.map(function (n) {
-      return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '">' +
+      return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" draggable="true">' +
         '<div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
         '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span><span>' + (n.content || '').length + ' 字</span></div>' +
         '<div class="sj-item-ex">' + esc(excerpt(n.content, 46) || '空笔记') + '</div>' +
@@ -1053,7 +1090,18 @@
   function loadNotes() {
     if (!state.token) { state.notes = readLocalNotes(); renderList(); return Promise.resolve(); }
     return api('/notes').then(function (data) {
-      state.notes = data.notes || [];
+      var serverNotes = data.notes || [];
+      var localNotes = readLocalNotes();
+      // 服务器空了、但本机还留着上次同步的副本 → 问一下要不要恢复（防止更新/重启后笔记像“消失”）
+      if (!serverNotes.length && localNotes.length) {
+        if (window.confirm('服务器上现在没有笔记了。\n本机浏览器里还留着上次同步的 ' + localNotes.length + ' 条，要恢复到服务器吗？')) {
+          return restoreLocalToServer(localNotes).then(function (n) {
+            toast('已恢复 ' + n + ' 条笔记');
+            return loadNotes();
+          });
+        }
+      }
+      state.notes = serverNotes;
       writeLocalNotes(state.notes);
       renderList();
       var alive = state.notes.some(function (n) { return n.id === state.currentId; });
@@ -1067,6 +1115,19 @@
       if (err.message !== '连不上服务器') toast(err.message);
       else toast('连不上服务器，已切到本地暂存');
     });
+  }
+
+  // 把本机缓存的笔记逐条写回服务器
+  function restoreLocalToServer(list) {
+    var queue = list.filter(function (n) { return n && (n.content || n.title); });
+    var done = 0;
+    return queue.reduce(function (p, n) {
+      return p.then(function () {
+        return api('/notes', { method: 'POST', body: { title: n.title || '未命名笔记', content: n.content || '' } })
+          .then(function () { done++; })
+          .catch(function () {});
+      });
+    }, Promise.resolve()).then(function () { return done; });
   }
 
   function readLocalNotes() {
@@ -1194,10 +1255,15 @@
 
   function exportNote() {
     var n = currentNote();
-    if (!n) return toast('先选一条笔记');
-    var name = (n.title || '未命名笔记').replace(/[\\/:*?"<>|]/g, '_');
-    download(name + '.md', n.content || '');
-    toast('已导出 ' + name + '.md');
+    if (!n) return toast('先在左边选一条笔记，再点导出');
+    // 导出的就是当前这篇：优先用界面上正在显示的内容（含还没保存的改动）
+    var tEl = $('#sj-note-title');
+    var cEl = $('#sj-note-input');
+    var title = (tEl && tEl.value ? tEl.value : n.title) || '未命名笔记';
+    var body = cEl && cEl.value ? cEl.value : (n.content || '');
+    var name = title.replace(/[\\/:*?"<>|]/g, '_');
+    download(name + '.md', body);
+    toast('已导出「' + name + '」');
   }
 
   function exportAll() {
@@ -1209,47 +1275,132 @@
     toast('已导出全部 ' + state.notes.length + ' 条');
   }
 
+  function normTitle(t) { return String(t == null ? '' : t).trim().toLowerCase(); }
+
+  /* 统一入口：把 [{title, content, createdAt}] 这批笔记加进来，重名的先问一句 */
+  function commitImported(list, pickFirst) {
+    if (!list.length) return toast('没有可导入的内容');
+    var exist = {};
+    state.notes.forEach(function (n) { exist[normTitle(n.title)] = true; });
+    var dups = [];
+    list.forEach(function (x) {
+      if (exist[normTitle(x.title)] && dups.indexOf(x.title) < 0) dups.push(x.title);
+    });
+    var skipDup = false;
+    if (dups.length) {
+      var show = dups.slice(0, 5).join('、') + (dups.length > 5 ? ' 等 ' + dups.length + ' 条' : '');
+      skipDup = !confirm('已有同名笔记：' + show + '\n\n点「确定」= 照样导入（同名会并存两条）\n点「取消」= 跳过重名的，其它照导');
+    }
+    var added = 0, skipped = 0;
+    list.forEach(function (x) {
+      if (skipDup && exist[normTitle(x.title)]) { skipped++; return; }
+      state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true });
+      added++;
+    });
+    renderList();
+    if (added && pickFirst) selectNote(state.notes[0].id);
+    var msg = '导入 ' + added + ' 条' + (skipped ? '，跳过 ' + skipped + ' 条重名' : '');
+    toast(msg + (state.token ? '' : '，登录后自动上传'));
+  }
+
+  /* ---- 单篇分享 ---- */
+  function shareUrlOf(shareId) {
+    var base = String(CFG.apiBase || '').replace(/\/api\/?$/, '');
+    return base + '/s/' + shareId;
+  }
+
+  function openShare() {
+    var n = currentNote();
+    if (!n) return toast('先选一条笔记');
+    if (!state.token) return toast('登录后才能生成分享链接');
+    if (n.local || String(n.id).indexOf('local_') === 0) return toast('这条还没存到服务器，先点保存');
+    api('/notes/' + encodeURIComponent(n.id) + '/share', { method: 'POST' }).then(function (d) {
+      var url = d.url && /^https?:\/\//.test(d.url) ? d.url : shareUrlOf(d.shareId);
+      $('#sj-share-url').value = url;
+      $('#sj-share-hint').textContent = '只读链接，拿到就能看；点「取消分享」后立即失效。';
+      els['sj-share-modal'].classList.add('sj-open');
+      n.shareId = d.shareId;
+    }).catch(function (e) { toast(e.message || '生成分享链接失败'); });
+  }
+
+  function copyShare() {
+    var input = $('#sj-share-url');
+    var url = input && input.value;
+    if (!url) return toast('先点开分享，生成链接');
+    function done() { toast('链接已复制'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      input.removeAttribute('readonly');
+      input.select();
+      input.setSelectionRange(0, url.length);
+      try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，手动选一下吧'); }
+      input.setAttribute('readonly', 'readonly');
+    }
+  }
+
+  function stopShare() {
+    var n = currentNote();
+    if (!n) return;
+    api('/notes/' + encodeURIComponent(n.id) + '/share', { method: 'DELETE' }).then(function () {
+      n.shareId = '';
+      $('#sj-share-url').value = '';
+      els['sj-share-modal'].classList.remove('sj-open');
+      toast('已取消分享，旧链接失效');
+    }).catch(function (e) { toast(e.message || '操作失败'); });
+  }
+
   function importFile(file) {
     var reader = new FileReader();
     reader.onload = function () {
       var text = String(reader.result || '');
       var isJson = /\.json$/i.test(file.name);
       if (isJson) {
+        var arr;
         try {
-          var arr = JSON.parse(text);
+          arr = JSON.parse(text);
           // 兼容：数组 / {notes:[...]} / {data:[...]}，以及 content|text|body 三种正文键
           if (arr && !Array.isArray(arr)) arr = arr.notes || arr.data || arr.list || arr;
           if (!Array.isArray(arr)) throw new Error('格式不对');
-          arr.forEach(function (n) {
-            if (!n || typeof n !== 'object') return;
-            var body = n.content != null ? n.content : (n.text != null ? n.text : (n.body != null ? n.body : ''));
-            var t = n.title || n.name || '导入的笔记';
-            var created = n.created || n.createdAt || Date.now();
-            state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: t, content: String(body), createdAt: created, updatedAt: Date.now(), local: true });
-          });
-          renderList();
-          toast('导入了 ' + arr.length + ' 条，登录后自动上传');
-          return;
         } catch (e) {
           return toast('JSON 解析失败');
         }
-      }
-      // Markdown：若含多个一级标题（导出备份形态），按标题拆成多条
-      var parts = text.split(/^\s*#\s+/m).filter(function (s) { return s.trim(); });
-      if (parts.length > 1) {
-        parts.forEach(function (seg) {
-          var nl = seg.indexOf('\n');
-          var h = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
-          var body = nl >= 0 ? seg.slice(nl + 1) : '';
-          state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: h || '导入的笔记', content: body.replace(/^\s*\n/, ''), createdAt: Date.now(), updatedAt: Date.now(), local: true });
+        var list = [];
+        arr.forEach(function (n) {
+          if (!n || typeof n !== 'object') return;
+          var body = n.content != null ? n.content : (n.text != null ? n.text : (n.body != null ? n.body : ''));
+          list.push({ title: n.title || n.name || '导入的笔记', content: String(body), createdAt: n.created || n.createdAt });
         });
-        renderList();
-        return toast('导入了 ' + parts.length + ' 条，登录后自动上传');
+        return commitImported(list, false);
       }
+      // Markdown：默认整篇当成一条笔记。
+      // 只有当文件明显是分段备份（多个一级标题 / --- 分隔）时，才问一句要不要拆
       var title = file.name.replace(/\.(md|markdown|txt)$/i, '');
-      state.notes.unshift({ id: 'local_' + Date.now(), title: title, content: text, createdAt: Date.now(), updatedAt: Date.now(), local: true });
-      selectNote(state.notes[0].id);
-      toast('已导入「' + title + '」');
+      var segs = [];
+      if (/\n\s*-{3,}\s*\n/.test(text)) {
+        segs = text.split(/\n\s*-{3,}\s*\n/);
+      } else if ((text.match(/^\s*#\s+/gm) || []).length > 1) {
+        segs = text.split(/^\s*#\s+/m);
+      }
+      segs = segs.map(function (s) { return String(s).trim(); }).filter(Boolean);
+      if (segs.length > 1 && !confirm('这个文件里看得出 ' + segs.length + ' 段内容，要拆成 ' + segs.length + ' 条笔记吗？\n\n点「取消」= 整篇当作一条笔记导入')) {
+        segs = [];
+      }
+      if (segs.length > 1) {
+        var k = 0;
+        var batch = segs.map(function (seg) {
+          var nl = seg.indexOf('\n');
+          var head = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
+          var body = nl >= 0 ? seg.slice(nl + 1) : '';
+          var m = head.match(/^#{1,6}\s+(.+)$/);
+          if (!m) body = seg;                       // 开头没有标题行，整段当正文
+          var h = m ? m[1].trim() : (title + '-' + (++k));
+          return { title: h, content: body.replace(/^\s*\n/, '') };
+        });
+        return commitImported(batch.reverse(), false);   // reverse 保持原文件里的先后顺序
+      }
+      commitImported([{ title: title, content: text }], true);
     };
     reader.readAsText(file, 'utf-8');
   }
@@ -1566,7 +1717,55 @@
 
     els['sj-list'].addEventListener('click', function (e) {
       var item = e.target.closest('.sj-item');
-      if (item) { hideListTip(); if (state.dirty) save(); selectNote(item.getAttribute('data-id')); }
+      if (!item) return;
+      if (dragState.justDragged) { dragState.justDragged = false; return; }
+      hideListTip();
+      if (state.dirty) save();
+      selectNote(item.getAttribute('data-id'));
+    });
+
+    /* ---- 侧栏拖动调整顺序 ---- */
+    els['sj-list'].addEventListener('dragstart', function (e) {
+      var item = e.target.closest('.sj-item');
+      if (!item) return;
+      dragState.id = item.getAttribute('data-id');
+      dragState.justDragged = false;
+      hideListTip();
+      item.classList.add('sj-dragging');
+      try {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragState.id || '');
+      } catch (err) {}
+    });
+
+    els['sj-list'].addEventListener('dragover', function (e) {
+      if (!dragState.id) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+      var dragging = els['sj-list'].querySelector('.sj-dragging');
+      var over = e.target.closest ? e.target.closest('.sj-item') : null;
+      if (!dragging || !over || over === dragging) return;
+      var r = over.getBoundingClientRect();
+      var after = (e.clientY - r.top) > r.height / 2;
+      els['sj-list'].insertBefore(dragging, after ? over.nextSibling : over);
+    });
+
+    els['sj-list'].addEventListener('drop', function (e) { if (dragState.id) e.preventDefault(); });
+
+    els['sj-list'].addEventListener('dragend', function () {
+      var dragging = els['sj-list'].querySelector('.sj-dragging');
+      if (dragging) dragging.classList.remove('sj-dragging');
+      if (!dragState.id) return;
+      var ids = [].map.call(els['sj-list'].querySelectorAll('.sj-item'), function (el) {
+        return el.getAttribute('data-id');
+      });
+      // 只保留当前列表里出现的 id，其余（被搜索过滤掉的）接在后面
+      var rest = readOrder().filter(function (id) { return ids.indexOf(id) < 0; });
+      writeOrder(ids.filter(Boolean).concat(rest));
+      dragState.id = null;
+      dragState.justDragged = true;
+      setTimeout(function () { dragState.justDragged = false; }, 220);
+      renderList();
     });
 
     // 侧栏：鼠标指向被省略的标题时，浮层显示完整标题
@@ -1575,8 +1774,6 @@
       if (!item) return hideListTip();
       var tEl = item.querySelector('.sj-item-title');
       if (!tEl) return hideListTip();
-      // 只有真的被截断了才弹
-      if (tEl.scrollWidth <= tEl.clientWidth + 1) return hideListTip();
       showListTip(item, tEl.textContent);
     });
     els['sj-list'].addEventListener('mouseleave', hideListTip);
@@ -1599,12 +1796,13 @@
 
     $('#sj-save-btn').addEventListener('click', function () { save({ manual: true }); });
     $('#sj-del-btn').addEventListener('click', removeCurrent);
+    if ($('#sj-share-btn')) $('#sj-share-btn').addEventListener('click', openShare);
+    if ($('#sj-share-copy')) $('#sj-share-copy').addEventListener('click', copyShare);
+    if ($('#sj-share-stop')) $('#sj-share-stop').addEventListener('click', stopShare);
     $('#sj-del-confirm').addEventListener('click', doRemove);
     $('#sj-export-btn').addEventListener('click', function () {
-      if (state.notes.length > 1) {
-        if (confirm('导出全部 ' + state.notes.length + ' 条笔记为 .md？\n点「取消」则只导出当前这一条')) exportAll();
-        else exportNote();
-      } else exportNote();
+      // 只导出「当前选中的这一篇」，不再悄悄把全部笔记打包成一个 md
+      exportNote();
     });
 
     var fileInput = document.createElement('input');

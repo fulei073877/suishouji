@@ -24,6 +24,8 @@ suishouji/
 ├── client/
 │   ├── notepad.js         # 核心脚本：悬浮按钮 + 面板 + 编辑器 + 设置（单文件，无构建）
 │   ├── index.html         # 独立整页版（打开根路径看到的就是它）
+│   ├── share.html         # 单篇分享页（/s/<分享码>，左侧目录 + 右侧文章，只读）
+│   ├── icon.svg           # 站点图标（/icon.svg、/favicon.ico 都由服务端给）
 │   └── demo.html          # 联调页：模拟 Sun-Panel 背景，验证「悬浮按钮」形态
 ├── server/
 │   ├── server.js          # 零依赖 Node 服务：初始化 + 鉴权 + 笔记 + 后台设置
@@ -331,6 +333,17 @@ server {
 
 数据目录固定，前端不能改，避免在容器里误填路径导致数据写进临时层。真要搬家：改 `DATA_DIR` 环境变量，把旧目录的 `notes.json`、`users.json`、`config.json`、`secret.key` 和 `uploads/` 复制过去，重启即可。
 
+## 五点半、把某一篇分享出去
+
+面板里点开要分享的那篇，标题栏右边有个「分享」图标（三个点连线的那个）：
+
+1. 点一下 → 生成一条只读链接，形如 `http://你的域名:8099/s/s3f2a9c1...`，点「复制链接」拿走。
+2. 对方打开只看得到：**顶部标题 + 左侧目录 + 右侧文章**，没有编辑器、没有列表、没有登录框，也改不了内容。
+3. 链接带随机码，取消分享后马上 404；想重新分享会生成同一条（同一篇的分享码不变）。
+4. 一个链接只对应一篇笔记，不会把其它笔记、账号信息带出去。
+
+分享页适配手机：窄屏下目录收进右上角「目录」按钮里。
+
 ## 六、谁的数据存在哪
 
 - **没登录**：右下角面板照样能用，笔记只存在这台电脑的浏览器（localStorage），面板左上角显示「本地保存 · 未登录」，齿轮隐藏。
@@ -356,7 +369,10 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 
 | 文件 | 内容 |
 | --- | --- |
-| `data/notes.json` | 全部笔记，直接备份这个文件就是全量备份 |
+| `data/notes/<id>.json` | **一条笔记一个 JSON**，真正的数据源；坏一条不影响其它，单独拷走也能留档 |
+| `data/notes.json` | 全部笔记的单文件快照（兼容老版本，每次保存同步更新） |
+| `data/notes.json.bak` | 上一版快照，`notes.json` 读坏时启动会自动回滚 |
+| `data/notes-trash/` | 删掉的笔记文件挪到这里（不硬删），想找回就挪回 `data/notes/` 再重启 |
 | `data/users.json` | 账号与 scrypt 密码哈希 |
 | `data/config.json` | 初始化标记、密码更新时间 |
 | `data/secret.key` | 登录 token 签名密钥，**首次启动自动生成**；删了等于所有人下线 |
@@ -377,19 +393,25 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | POST | `/api/notes` | 新建 `{title,content}` |
 | PUT | `/api/notes/:id` | 更新 |
 | DELETE | `/api/notes/:id` | 删除 |
+| POST | `/api/notes/:id/share` | 生成只读分享链接 → `{shareId,url}`（重复调用返回同一个） |
+| DELETE | `/api/notes/:id/share` | 取消分享，旧链接立即失效 |
+| GET | `/api/share/:shareId` | **无需登录**，只返回 `{title,content,updatedAt}` |
+| GET | `/s/:shareId` | 分享页（`client/share.html`） |
+| GET | `/icon.svg`、`/favicon.ico` | 站点图标 |
 | GET | `/api/health` | 健康检查 |
 
 ## 九、安全建议
 
 1. 初始化时就把密码设成强密码，别用 `admin123` 这类；`ALLOW_ORIGINS` 填你的导航域名（别留 `*`）。
 2. 用 HTTPS，不要把 8099 直接暴露给公网。
-3. `data/` 目录定期备份（`notes.json` + `secret.key`）。
+3. `data/` 目录定期备份（`notes/` 或 `notes.json` + `secret.key`）。
 4. 忘记密码：`node server/adduser.js admin 新密码`，重启服务端生效。
+5. 分享出去的链接是「知道链接就能看」，别把敏感笔记点分享；不用了就在面板里点「取消分享」，旧链接马上失效。
 
 ## 十、和原版比
 
 保持一致的：悬浮按钮位置/动效、登录鉴权、列表 + Markdown 编辑器 + 预览、代码块复制、导入导出、自动保存、按用户隔离。
-多出来的：左侧搜索、离线/未登录时只存浏览器、登录后自动上传本地草稿、手机端可用、主题跟随系统、代码高亮配色、首次部署引导、后台设置（称呼 / 改密码 / 数据概览）、一排可视化功能按钮（插图上传、表情、提示警告框、注释、表格、待办、清除样式）。
+多出来的：单篇只读分享链接（左侧目录 + 右侧文章，撤销即失效）、左侧搜索、离线/未登录时只存浏览器、登录后自动上传本地草稿、手机端可用、主题跟随系统、代码高亮配色、首次部署引导、后台设置（称呼 / 改密码 / 数据概览）、一排可视化功能按钮（插图上传、表情、提示警告框、注释、表格、待办、清除样式）。
 没有的：原版的「插入代码」语言下拉弹窗（现在直接在工具栏插入代码围栏，语言手写）。
 
 
@@ -536,6 +558,17 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
    - `blocked by CORS policy` → `ALLOW_ORIGINS` 没包含导航站来源
 4. Console 里敲 `document.querySelector('#sj-note-fab')`：返回 `null` = 脚本压根没执行；返回元素 = 已经注入，只是被页面样式盖住了。
 5. 确认文件真的换掉了：`ls -l /vol1/1000/Docker/Sun-Panel/Sun-Panel/conf/custom/index.js` 看大小和修改时间，`head -3` 应该看到注释或 JS 代码，**不能是 `<script>`**。
+
+**更新 / 重启后笔记列表是空的，但 `data/notes.json` 里明明有内容**
+
+十有八九是「归属」对不上：笔记里的 `owner` 和当前登录的账号名不一致（比如早期用 `admin` 建的，后来换成 `fulei`），旧版本会按 `owner` 过滤，于是文件里数据都在、列表里一条不显示，而新建的笔记（`owner` 是当前账号）又能正常出现——看起来就像"更新把数据弄丢了"。
+
+现在的版本会自动认领：启动时如果服务端只有一个账号，所有没归属、或归属到已不存在账号的笔记都会划到这个账号名下，日志里能看到 `已把 N 条失去归属的笔记归到账号 xxx`。仍然看不到时按这个顺序查：
+
+1. `ls -l /vol1/1000/docker/suishouji/data/notes/` —— 一条笔记应该对应一个 `<id>.json`。
+2. `cat .../data/users.json` 看账号名，和笔记文件里的 `"owner"` 是否一致。
+3. `docker logs suishouji | tail -20` 看有没有认领或回滚的提示。
+4. 实在被清空过，把 `data/notes-trash/` 里的文件挪回 `data/notes/`，重启即恢复。
 
 **报「代码不完整，请检查开始/结束标识或括号、标签是否闭合」或「格式不匹配」**
 

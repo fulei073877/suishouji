@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>分享的笔记</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="theme-color" content="#2f6fed">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --text:#1f2329; --sub:#8a9099; --line:#e8eaed;
+    --link:#2f6fed; --code-bg:#f4f5f7; --code-border:#e6e8eb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#15171a; --card:#1c1f23; --text:#e6e8eb; --sub:#9aa0a6; --line:#2a2e33;
+      --link:#7aa2ff; --code-bg:#22262b; --code-border:#2f343a; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font:16px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  a{color:var(--link);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+    padding:12px 20px;background:color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(140deg,#39d0d8,#2f6fed);
+    color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;flex:0 0 auto}
+  .top h1{font-size:16px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .tag{margin-left:auto;font-size:12px;color:var(--sub);white-space:nowrap}
+  .toc-toggle{display:none}
+
+  .wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;
+    max-width:1120px;margin:0 auto;padding:24px 20px 64px}
+
+  .toc{position:sticky;top:74px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;
+    padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .toc h2{font-size:12px;letter-spacing:.08em;color:var(--sub);margin:2px 0 8px;font-weight:600}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc li{margin:0}
+  .toc a{display:block;padding:5px 8px;border-radius:8px;color:var(--text);font-size:14px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toc a:hover{background:var(--code-bg);text-decoration:none}
+  .toc a.lv2{padding-left:20px;color:var(--sub)}
+  .toc a.lv3{padding-left:32px;color:var(--sub);font-size:13px}
+  .toc a.on{background:var(--code-bg);color:var(--link)}
+
+  .article{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:28px 32px;min-height:40vh}
+  .article .meta{color:var(--sub);font-size:13px;margin:0 0 18px}
+  .article h1,.article h2,.article h3,.article h4{line-height:1.4;margin:1.6em 0 .6em}
+  .article h1{font-size:26px;margin-top:0}
+  .article h2{font-size:21px;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+  .article h3{font-size:18px}
+  .article p{margin:.7em 0}
+  .article ul,.article ol{padding-left:1.4em;margin:.7em 0}
+  .article li{margin:.25em 0}
+  .article blockquote{margin:1em 0;padding:.4em 1em;border-left:3px solid var(--line);color:var(--sub)}
+  .article img{max-width:100%;border-radius:10px}
+  .article table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px}
+  .article th,.article td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  .article th{background:var(--code-bg)}
+  .article code{background:var(--code-bg);border:1px solid var(--code-border);border-radius:6px;
+    padding:.1em .35em;font-size:.92em;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+  .article pre{background:var(--code-bg);border:1px solid var(--code-border);border-radius:12px;
+    padding:14px 16px;overflow:auto;margin:1em 0}
+  .article pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6}
+  .article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
+
+  .foot{text-align:center;color:var(--sub);font-size:12.5px;padding:8px 20px 36px}
+  .empty{padding:60px 20px;text-align:center;color:var(--sub)}
+
+  @media (max-width: 860px){
+    .wrap{grid-template-columns:minmax(0,1fr);padding:14px 14px 48px;gap:14px}
+    .toc{position:static;max-height:none;order:2;display:none}
+    .toc.open{display:block}
+    .toc-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;
+      border:1px solid var(--line);background:var(--card);color:var(--text);
+      border-radius:9px;padding:5px 10px;font-size:13px;cursor:pointer}
+    .top .tag{display:none}
+    .article{padding:20px 18px}
+    .article h1{font-size:22px}
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span class="logo">拾</span>
+    <h1 id="top-title">分享的笔记</h1>
+    <span class="tag" id="top-tag">只读分享</span>
+    <button class="toc-toggle" id="toc-toggle" type="button">目录</button>
+  </div>
+
+  <div class="wrap" id="wrap" hidden>
+    <nav class="toc" id="toc"><h2>目录</h2><ol id="toc-list"></ol></nav>
+    <article class="article" id="article"></article>
+  </div>
+
+  <div class="empty" id="loading">载入中…</div>
+  <div class="foot">由 <a href="/" target="_blank" rel="noopener">拾光随手记</a> 分享 · <span id="foot-date"></span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+<script>
+(function () {
+  var m = location.pathname.match(/^\/s\/([\w-]+)/);
+  var sid = m ? m[1] : '';
+  var topTitle = document.getElementById('top-title');
+  var wrap = document.getElementById('wrap');
+  var loading = document.getElementById('loading');
+  var article = document.getElementById('article');
+  var tocList = document.getElementById('toc-list');
+  var tocBox = document.getElementById('toc');
+  var toggle = document.getElementById('toc-toggle');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fail(msg) {
+    loading.hidden = false;
+    loading.className = 'empty';
+    loading.textContent = msg;
+    wrap.hidden = true;
+  }
+
+  if (!sid) return fail('分享链接不完整');
+
+  fetch('/api/share/' + encodeURIComponent(sid), { headers: { Accept: 'application/json' } })
+    .then(function (r) {
+      if (!r.ok) throw new Error(r.status === 404 ? '这个分享链接已失效或已被取消' : '读取失败（' + r.status + '）');
+      return r.json();
+    })
+    .then(function (data) {
+      var title = data.title || '未命名笔记';
+      document.title = title + ' · 拾光随手记';
+      topTitle.textContent = title;
+      topTitle.title = title;
+
+      var md = window.markdownit
+        ? window.markdownit({
+            html: false, linkify: true, breaks: true,
+            highlight: function (code, lang) {
+              try {
+                if (window.hljs) {
+                  if (lang && window.hljs.getLanguage(lang)) return window.hljs.highlight(code, { language: lang }).value;
+                  return window.hljs.highlightAuto(code).value;
+                }
+              } catch (e) { /* 忽略高亮失败 */ }
+              return esc(code);
+            }
+          })
+        : null;
+
+      article.innerHTML = md ? md.render(data.content || '') : '<pre style="white-space:pre-wrap">' + esc(data.content || '') + '</pre>';
+      // 正文开头如果有和标题一样的一级标题，去掉，避免标题重复两遍
+      var firstH1 = article.querySelector('h1');
+      if (firstH1 && firstH1.textContent.trim() === String(title).trim()) firstH1.remove();
+      article.insertAdjacentHTML('afterbegin',
+        '<p class="meta">' + (data.updatedAt ? new Date(data.updatedAt).toLocaleString() : '') + ' · 只读分享</p>');
+
+      // 用正文里的标题自动生成左侧目录
+      var heads = article.querySelectorAll('h1, h2, h3');
+      var items = [];
+      Array.prototype.forEach.call(heads, function (h, i) {
+        var id = 'h-' + i;
+        h.id = id;
+        items.push({ id: id, text: h.textContent.trim(), lv: Number(h.tagName.slice(1)) });
+      });
+      if (items.length) {
+        tocList.innerHTML = items.map(function (it) {
+          return '<li><a href="#' + it.id + '" data-id="' + it.id + '" class="lv' + it.lv + '" title="' + esc(it.text) + '">' + esc(it.text) + '</a></li>';
+        }).join('');
+      } else {
+        tocBox.hidden = true;
+      }
+
+      document.getElementById('foot-date').textContent = data.updatedAt
+        ? new Date(data.updatedAt).toLocaleDateString() : '';
+
+      loading.hidden = true;
+      wrap.hidden = false;
+
+      // 目录点击：平滑滚动 + 高亮
+      tocList.addEventListener('click', function (e) {
+        var a = e.target.closest('a[data-id]');
+        if (!a) return;
+        e.preventDefault();
+        var el = document.getElementById(a.getAttribute('data-id'));
+        if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' });
+        Array.prototype.forEach.call(tocList.querySelectorAll('a'), function (x) { x.classList.remove('on'); });
+        a.classList.add('on');
+        if (window.innerWidth <= 860) tocBox.classList.remove('open');
+      });
+
+      // 滚动到哪一节，目录就高亮哪一条
+      if (items.length && 'IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (!en.isIntersecting) return;
+            var id = en.target.id;
+            Array.prototype.forEach.call(tocList.querySelectorAll('a'), function (x) {
+              x.classList.toggle('on', x.getAttribute('data-id') === id);
+            });
+          });
+        }, { rootMargin: '-70px 0px -70% 0px', threshold: 0 });
+        Array.prototype.forEach.call(heads, function (h) { io.observe(h); });
+      }
+    })
+    .catch(function (e) {
+      fail(e.message || '读取失败');
+    });
+
+  toggle.addEventListener('click', function () {
+    tocBox.classList.toggle('open');
+  });
+})();
+</script>
+</body>
+</html>
