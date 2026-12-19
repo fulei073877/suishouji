@@ -344,6 +344,17 @@ server {
 
 分享页适配手机：窄屏下目录收进右上角「目录」按钮里。
 
+**链接里的域名是自动识别的**：你从哪个地址打开随手记（`http://fn.073877.xyz:8099`、`https://note.xxx.com`、内网 IP 都行），生成的分享链接就用哪个地址，不会写死。前面挂了 Nginx / Cloudflare 这类反代也没问题，会认 `X-Forwarded-Proto` / `X-Forwarded-Host`。
+
+想固定成一个正式域名（比如面板是内网打开、分享要给外网看），加一个环境变量即可：
+
+```yaml
+environment:
+  - PUBLIC_BASE=https://note.073877.xyz
+```
+
+也可以在数据目录的 `config.json` 里写 `{"publicBase":"https://note.073877.xyz"}`，环境变量优先。
+
 ## 六、谁的数据存在哪
 
 - **没登录**：右下角面板照样能用，笔记只存在这台电脑的浏览器（localStorage），面板左上角显示「本地保存 · 未登录」，齿轮隐藏。
@@ -545,6 +556,24 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
 只重建有改动的镜像，`data/`、`Sun-Panel/conf` 都在宿主机上，不会被动。
 
 ## 十三、排错速查
+
+### 更新完了还是老版本？
+
+先看版本号，别靠感觉：
+
+```bash
+curl -s http://127.0.0.1:8099/api/health
+# {"ok":true,"name":"suishouji","version":"1.2.1",...}
+```
+
+- 版本没变 → 文件根本没进容器。最常见的原因是 `docker compose up -d --build`：它按宿主上的源码目录重新构建，而宿主目录往往是**旧代码**，一重建就把容器里的新版盖回去。要更新就两条路，别混用：
+  - **换文件**：`docker exec ... wget -O /app/server/server.js ...` 然后 `docker restart`（改的是容器，不重建镜像）；
+  - **重建镜像**：先把新源码放进宿主的 `suishouji/` 目录，再 `--build`。
+- 版本变了但笔记列表还是空的 → 看日志 `docker logs --tail 40 suishouji`，正常会有这两行：
+  - `[随手记] 数据目录 /data · 载入 N 条笔记 · 账号 xxx`
+  - `[随手记] 已把 N 条失去归属的笔记归到账号 xxx`
+  如果出现 `库里有 N 条笔记，但没有一条属于当前账号`，说明是多账号部署、笔记 owner 对不上，日志里会打印归属分布。
+
 
 **注入完右下角没有图标**
 

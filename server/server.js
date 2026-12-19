@@ -35,7 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const PORT = Number(process.env.PORT || 8099);
 const HOST = process.env.HOST || '0.0.0.0';
 const APP_DIR = __dirname;
@@ -137,6 +137,17 @@ function loadSecret() {
   return s;
 }
 
+/* 分享链接用哪个域名：优先 PUBLIC_BASE 环境变量 / config.publicBase，
+   没配就按请求头自动识别（支持反代的 X-Forwarded-*） */
+function publicBase(req) {
+  const fixed = String((config && config.publicBase) || process.env.PUBLIC_BASE || '').trim();
+  if (fixed) return fixed.replace(/\/+$/, '');
+  const h = req.headers || {};
+  const proto = String(h['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
+  const host = String(h['x-forwarded-host'] || h.host || '').split(',')[0].trim();
+  return proto + '://' + host;
+}
+
 function loadAll() {
   setPaths(dataDir);
   fs.mkdirSync(dataDir, { recursive: true });
@@ -176,6 +187,9 @@ function loadAll() {
   // 单用户部署：历史上 owner 丢了、或者换了账号名的笔记，统一归到唯一账号，
   // 否则「数据明明还在，列表却是空的」
   adoptOrphanNotes();
+
+  console.log('[随手记] 数据目录 ' + dataDir + ' · 载入 ' + db.notes.length + ' 条笔记 · 账号 '
+    + (Object.keys(users).join(',') || '(还没初始化)'));
 
   // 老版本升级上来的实例：已经有账号但没写初始化标记 → 视为已初始化，不弹引导
   if (config.initialized !== true && Object.keys(users).length) {
@@ -702,6 +716,12 @@ const server = http.createServer(async (req, res) => {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map(publicNote);
     if (dirty) persistNotes();
+    if (!notes.length && db.notes.length) {
+      const owners = {};
+      db.notes.forEach((n) => { owners[n.owner || '(空)'] = (owners[n.owner || '(空)'] || 0) + 1; });
+      console.warn('[随手记] 库里有 ' + db.notes.length + ' 条笔记，但没有一条属于当前账号 ' + auth.u
+        + '；归属分布：' + JSON.stringify(owners));
+    }
     return send(res, req, 200, { notes });
   }
 
@@ -759,10 +779,7 @@ const server = http.createServer(async (req, res) => {
       if (!note.shareId) note.shareId = 's' + crypto.randomBytes(9).toString('hex');
       note.updatedAt = note.updatedAt;
       persistNotes();
-      const proto = req.headers['x-forwarded-proto'] || 'http';
-      const host = req.headers['x-forwarded-host'] || req.headers.host || '';
-      const base = proto + '://' + host;
-      return send(res, req, 200, { ok: true, shareId: note.shareId, url: base + '/s/' + note.shareId });
+      return send(res, req, 200, { ok: true, shareId: note.shareId, url: publicBase(req) + '/s/' + note.shareId });
     }
 
     if (method === 'DELETE') {
