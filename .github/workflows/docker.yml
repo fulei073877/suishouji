@@ -36,6 +36,20 @@ jobs:
             echo "on=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # 没配阿里云 ACR 就跳过，不影响 GHCR
+      - name: 检查阿里云 ACR 凭据
+        id: acr
+        env:
+          REG: ${{ secrets.ACR_REGISTRY }}
+          USER: ${{ secrets.ACR_USERNAME }}
+          PASS: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          if [ -n "$REG" ] && [ -n "$USER" ] && [ -n "$PASS" ]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 设置 QEMU（构建 arm64）
         uses: docker/setup-qemu-action@v3
 
@@ -56,6 +70,14 @@ jobs:
           registry: docker.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 登录阿里云 ACR
+        if: steps.acr.outputs.on == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
       - name: 生成 GHCR 标签
         id: meta_ghcr
@@ -82,6 +104,17 @@ jobs:
             type=ref,event=tag
             type=sha,format=short
 
+      - name: 生成阿里云 ACR 标签
+        id: meta_acr
+        if: steps.acr.outputs.on == 'true'
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.ACR_REGISTRY }}/${{ secrets.ACR_NAMESPACE }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha,format=short
+
       - name: 构建并推送
         uses: docker/build-push-action@v6
         with:
@@ -92,6 +125,7 @@ jobs:
           tags: |
             ${{ steps.meta_ghcr.outputs.tags }}
             ${{ steps.meta_hub.outputs.tags }}
+            ${{ steps.meta_acr.outputs.tags }}
           labels: ${{ steps.meta_ghcr.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

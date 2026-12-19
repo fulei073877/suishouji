@@ -68,6 +68,15 @@ node server.js
 
 下面这套是按飞牛 NAS 的图形界面写的，全程不用敲命令。其它 Linux 主机看本节末尾的「通用 Docker」两行。
 
+> **国内拉不动 ghcr.io 怎么办？** 用南京大学的 GHCR 镜像站，实测匿名可拉、速度正常：
+>
+> ```
+> docker pull ghcr.nju.edu.cn/fulei073877/suishouji:latest
+> docker tag  ghcr.nju.edu.cn/fulei073877/suishouji:latest ghcr.io/fulei073877/suishouji:latest
+> ```
+>
+> `docker-compose.image.yml` 默认就写的是这个镜像站，能直连 ghcr.io 时用 `SUISHOUJI_IMAGE=ghcr.io/fulei073877/suishouji:latest` 覆盖即可。Docker Hub 在国内基本打不开，所以**不推荐**把镜像发到 Docker Hub；需要「别人能直接搜到」的国内仓库，就配阿里云 ACR（下一节），工作流会自动一起推。
+
 > **不想在 NAS 上构建？** 仓库每次推代码都会自动构建镜像，直接拉现成的：`ghcr.io/fulei073877/suishouji:latest`（amd64 / arm64 都有）。用仓库里的 `docker-compose.image.yml` 更省事 —— 建个空文件夹，把这个 yml 的内容粘进「新增项目」即可，源码、构建都不需要，数据仍然落在 `./data`。首次使用要先把 GHCR 包设为公开：GitHub 仓库 → 右侧 **Packages** → 点这个包 → **Package settings** → **Change visibility** → Public。
 
 **准备**：飞牛应用中心里装好 **Docker** 应用，并且能进它的管理界面。
@@ -537,6 +546,16 @@ GHCR 的 blob 走 `pkg-containers.githubusercontent.com`，国内经常被重置
    - `DOCKERHUB_USERNAME`：你的 Docker Hub 用户名
    - `DOCKERHUB_TOKEN`：上一步的 token（不要用登录密码）
 3. Actions → docker → **Run workflow** 手动跑一次；之后每次 push 都会同时推两边。
+
+**国内更推荐：阿里云容器镜像服务 ACR（个人版免费，国内直连）**
+
+1. 阿里云 → 容器镜像服务 → 个人实例 → 创建命名空间（例如 `fulei073877`）→ 创建仓库 `suishouji`，类型选**公开**。
+2. 仓库 → Settings → Secrets and variables → Actions 再加三条：
+   - `ACR_REGISTRY`：`registry.cn-hangzhou.aliyuncs.com`（按你的区域换）
+   - `ACR_NAMESPACE`：命名空间名
+   - `ACR_USERNAME` / `ACR_PASSWORD`：ACR 的访问凭证用户名与密码（在 ACR「访问凭证」里设置）
+3. 重跑一次 `docker` 工作流，镜像会同时出现在：
+   `registry.cn-hangzhou.aliyuncs.com/<命名空间>/suishouji:latest`，别人在国内 `docker pull` 直连即可。
 
 产物对应关系：
 

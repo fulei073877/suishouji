@@ -2,7 +2,10 @@
 # 飞牛 NAS：Docker → Compose → 新增项目，路径随便建个空文件夹，把本文件内容粘进去
 services:
   suishouji:
-    image: ghcr.io/fulei073877/suishouji:latest
+    # 默认用南京大学 GHCR 镜像站（国内直连可用）；能直连 ghcr.io 的话把下面整行换成
+    #   image: ghcr.io/fulei073877/suishouji:latest
+    # 也可以不改文件，用同一个 compose 加环境变量：SUISHOUJI_IMAGE=ghcr.io/... docker compose up -d
+    image: ${SUISHOUJI_IMAGE:-ghcr.nju.edu.cn/fulei073877/suishouji:latest}
     container_name: suishouji
     restart: unless-stopped
     ports:
