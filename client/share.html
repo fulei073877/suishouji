@@ -34,6 +34,8 @@
 
   .wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;
     max-width:1120px;margin:0 auto;padding:24px 20px 64px}
+  /* 没有小标题（生成不出目录）时，正文铺满，别缩在 250px 那一栏里 */
+  .wrap.no-toc{grid-template-columns:minmax(0,1fr);max-width:860px}
 
   .toc{position:sticky;top:74px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;
     padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
@@ -102,6 +104,16 @@
   <div class="empty" id="loading">载入中…</div>
   <div class="foot">由 <a href="/" target="_blank" rel="noopener">拾光随手记</a> 分享 · <span id="foot-date"></span></div>
 
+<script>
+  /* 时间统一按 2026/12/19 09:19 显示，避免不同浏览器语言出现 AM/PM */
+  function fmtTime(t, withTime){
+    var d = t ? new Date(t) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    var p2 = function(n){ return n < 10 ? '0' + n : '' + n; };
+    var s = d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate());
+    return withTime ? s + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) : s;
+  }
+</script>
 <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
 <script>
@@ -161,7 +173,7 @@
       var firstH1 = article.querySelector('h1');
       if (firstH1 && firstH1.textContent.trim() === String(title).trim()) firstH1.remove();
       article.insertAdjacentHTML('afterbegin',
-        '<p class="meta">' + (data.updatedAt ? new Date(data.updatedAt).toLocaleString() : '') + ' · 只读分享</p>');
+        '<p class="meta">' + fmtTime(data.updatedAt, true) + ' · 只读分享</p>');
 
       // 用正文里的标题自动生成左侧目录
       var heads = article.querySelectorAll('h1, h2, h3');
@@ -177,10 +189,11 @@
         }).join('');
       } else {
         tocBox.hidden = true;
+        wrap.classList.add('no-toc');
       }
 
       document.getElementById('foot-date').textContent = data.updatedAt
-        ? new Date(data.updatedAt).toLocaleDateString() : '';
+        ? fmtTime(data.updatedAt, false) : '';
 
       loading.hidden = true;
       wrap.hidden = false;
