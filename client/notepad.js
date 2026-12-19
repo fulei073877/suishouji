@@ -419,6 +419,14 @@
     '.sj-edit-wrap{padding:0 12px 8px;}',
     '}',
     '.sj-mobile-only{display:none !important;}',
+    /* 正文永不横向溢出：长代码、长链接、宽表格都自动折行 */
+    '#sj-note-preview{overflow-x:hidden;overflow-wrap:anywhere;word-break:break-word;max-width:100%;}',
+    '#sj-note-preview pre{overflow-x:hidden;white-space:pre-wrap;word-break:break-word;}',
+    '#sj-note-preview pre code{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;}',
+    '#sj-note-preview table{table-layout:auto;width:100%;}',
+    '#sj-note-preview th,#sj-note-preview td{word-break:break-word;overflow-wrap:anywhere;white-space:normal;}',
+    '#sj-note-preview a,#sj-note-preview h1,#sj-note-preview h2,#sj-note-preview h3,#sj-note-preview h4{word-break:break-word;overflow-wrap:anywhere;}',
+    '#sj-note-preview img,#sj-note-preview video,#sj-note-preview iframe{max-width:100%;height:auto;}',
     '.sj-list::-webkit-scrollbar,#sj-note-preview::-webkit-scrollbar,#sj-note-input::-webkit-scrollbar{width:8px;height:8px;}',
     '.sj-list::-webkit-scrollbar-thumb,#sj-note-preview::-webkit-scrollbar-thumb,#sj-note-input::-webkit-scrollbar-thumb{',
     'background:var(--sj-border-2);border-radius:8px;}'
