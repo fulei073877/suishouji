@@ -203,7 +203,9 @@
     '.sj-btn[disabled]{opacity:.45;cursor:not-allowed;}',
 
     '.sj-body{display:flex;min-height:0;flex:1 1 auto;}',
-    '.sj-side{width:252px;flex:0 0 252px;border-right:1px solid var(--sj-border);display:flex;flex-direction:column;min-height:0;}',
+    '.sj-side{width:252px;flex:0 0 252px;border-right:1px solid var(--sj-border);display:flex;flex-direction:column;min-height:0;position:relative;}',
+    '.sj-side-close{display:none;}',
+    '.sj-side-scrim{display:none;}',
     '#sj-note-panel.sj-noside .sj-side{display:none;}',
     '.sj-side-head{padding:12px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto;}',
     '.sj-new{width:100%;height:34px;justify-content:center;}',
@@ -394,13 +396,26 @@
     '#sj-note-fab{width:60px;height:60px;}#sj-note-fab .sj-fab-icon{width:46px;height:46px;}',
     '#sj-note-panel{width:100vw;height:100vh;max-height:100vh;border-radius:0;left:0;top:0;transform:none;}',
     '#sj-note-panel.sj-in{transform:none;}',
-    '.sj-side{position:absolute;left:0;top:0;bottom:0;z-index:3;background:var(--sj-bg-solid);transform:translateX(-100%);',
-    'transition:transform .2s ease;width:80vw;flex-basis:80vw;}',
+    '.sj-body{position:relative;}',
+    '.sj-side{position:absolute;left:0;top:0;bottom:0;z-index:4;background:var(--sj-bg-solid);transform:translateX(-100%);',
+    'transition:transform .22s ease;width:min(66vw,260px);flex-basis:min(66vw,260px);',
+    'box-shadow:6px 0 26px rgba(0,0,0,.32);border-radius:0 14px 14px 0;}',
     '.sj-side.sj-show{transform:none;}',
+    '.sj-side-close{display:inline-flex;position:absolute;right:7px;top:7px;z-index:2;}',
+    '.sj-side-head{padding-right:44px;}',
+    '.sj-side-scrim{display:block;position:absolute;inset:0;z-index:3;background:rgba(0,0,0,.32);',
+    'opacity:0;pointer-events:none;transition:opacity .22s ease;}',
+    '.sj-body.sj-side-open .sj-side-scrim{opacity:1;pointer-events:auto;}',
     '.sj-mobile-only{display:inline-flex !important;}',
     '.sj-blog-sm{height:18px;padding:0 7px;font-size:10.5px;}',
     '.sj-blog-sm svg{display:none;}',
-    '.sj-head{padding:10px 12px;}',
+    '.sj-head{gap:8px;padding:10px 12px;}',
+    '.sj-head>div:nth-child(2){flex:1 1 auto;min-width:0;}',
+    '.sj-head .sj-spacer{display:none;}',
+    '.sj-title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    '.sj-subline{font-size:11px;overflow:hidden;white-space:nowrap;}',
+    '.sj-head .sj-btn.sj-icon-only{width:32px;height:32px;}',
+    '#sj-login-btn{padding:0 9px;height:32px;font-size:12px;}',
     '.sj-edit-wrap{padding:0 12px 8px;}',
     '}',
     '.sj-mobile-only{display:none !important;}',
@@ -435,14 +450,16 @@
       '    <button class="sj-btn" id="sj-login-btn">' + icon('user', 16) + '<span id="sj-login-text">登录</span></button>',
       '    <button class="sj-btn sj-icon-only" id="sj-close-btn" title="关闭（Esc）">' + icon('close') + '</button>',
       '  </header>',
-      '  <div class="sj-body">',
+      '  <div class="sj-body" id="sj-body">',
       '    <aside class="sj-side" id="sj-side">',
+      '      <button class="sj-btn sj-icon-only sj-side-close" id="sj-side-close" title="关闭笔记列表（Esc）">' + icon('close') + '</button>',
       '      <div class="sj-side-head">',
       '        <button class="sj-btn sj-primary sj-new" id="sj-new-btn">' + icon('plus', 16) + '新建笔记</button>',
       '        <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '      </div>',
       '      <div class="sj-list" id="sj-list"></div>',
       '    </aside>',
+      '    <div class="sj-side-scrim" id="sj-side-scrim"></div>',
       '    <div class="sj-main">',
       '      <div class="sj-title-row">',
       '        <input id="sj-note-title" placeholder="标题" maxlength="200">',
@@ -608,7 +625,7 @@
     ['sj-note-fab', 'sj-note-mask', 'sj-note-panel', 'sj-list', 'sj-search', 'sj-note-title', 'sj-note-input',
       'sj-note-preview', 'sj-count', 'sj-state-text', 'sj-state-dot', 'sj-user-label', 'sj-login-text', 'sj-toast',
       'sj-list-tip',
-      'sj-login-modal', 'sj-del-modal', 'sj-side', 'sj-toggle-side', 'sj-login-btn', 'sj-toolbar', 'sj-copy-seed',
+      'sj-login-modal', 'sj-del-modal', 'sj-side', 'sj-toggle-side', 'sj-side-close', 'sj-side-scrim', 'sj-body', 'sj-login-btn', 'sj-toolbar', 'sj-copy-seed',
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
       'sj-set-name', 'sj-set-name-save',
@@ -1161,7 +1178,7 @@
     renderList();
     var n = currentNote();
     if (n) updateStatus(state.token ? '已同步 · ' + fmtTime(n.updatedAt) : '本地草稿');
-    if (window.innerWidth <= 760) els['sj-side'].classList.remove('sj-show');
+    if (window.innerWidth <= 760) setSide(false);
   }
 
   function newNote() {
@@ -1725,6 +1742,16 @@
   }
 
   /* ================= 事件绑定 ================= */
+  // 手机端侧栏：开合时同步遮罩，点遮罩 / 关闭按钮 / 选笔记都能收起来
+  function setSide(on) {
+    var side = els['sj-side'], body = els['sj-body'];
+    if (!side) return;
+    side.classList.toggle('sj-show', !!on);
+    if (body) body.classList.toggle('sj-side-open', !!on);
+    var btn = els['sj-toggle-side'];
+    if (btn) btn.title = on ? '收起笔记列表' : '展开笔记列表';
+  }
+
   function bind() {
     if (els['sj-note-fab']) els['sj-note-fab'].addEventListener('click', openPanel);
     els['sj-note-mask'].addEventListener('click', closePanel);
@@ -1935,13 +1962,16 @@
 
     els['sj-toggle-side'].addEventListener('click', function () {
       if (window.innerWidth <= 760) {
-        els['sj-side'].classList.toggle('sj-show');
+        setSide(!els['sj-side'].classList.contains('sj-show'));
         return;
       }
       var hidden = els['sj-note-panel'].classList.toggle('sj-noside');
       this.title = hidden ? '展开笔记列表' : '收起笔记列表';
       try { localStorage.setItem(SIDE_LS, hidden ? '1' : '0'); } catch (e) {}
     });
+
+    if (els['sj-side-close']) els['sj-side-close'].addEventListener('click', function () { setSide(false); });
+    if (els['sj-side-scrim']) els['sj-side-scrim'].addEventListener('click', function () { setSide(false); });
 
     els['sj-note-preview'].addEventListener('click', function (e) {
       var btn = e.target.closest('[data-copy]');
@@ -1952,6 +1982,11 @@
     });
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && els['sj-side'] && els['sj-side'].classList.contains('sj-show')) {
+        setSide(false);
+        e.stopPropagation();
+        return;
+      }
       var open = els['sj-note-panel'].classList.contains('sj-open');
       if (!open) {
         if (e.key === '/' && !/input|textarea/i.test((document.activeElement || {}).tagName || '')) {
