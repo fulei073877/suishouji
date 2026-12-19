@@ -29,7 +29,11 @@
   .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(140deg,#39d0d8,#2f6fed);
     color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;flex:0 0 auto}
   .top h1{font-size:16px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top h1{flex:1 1 auto;min-width:0}
   .top .tag{margin-left:auto;font-size:12px;color:var(--sub);white-space:nowrap}
+  .top a.tag{color:var(--link);font-weight:500;padding:4px 8px;border-radius:8px;
+    border:1px solid color-mix(in srgb, var(--link) 24%, transparent)}
+  .top a.tag:hover{background:color-mix(in srgb, var(--link) 10%, transparent);text-decoration:none}
   .toc-toggle{display:none}
 
   .wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;
@@ -82,9 +86,16 @@
     .toc-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;
       border:1px solid var(--line);background:var(--card);color:var(--text);
       border-radius:9px;padding:5px 10px;font-size:13px;cursor:pointer}
-    .top .tag{display:none}
-    .article{padding:20px 18px}
-    .article h1{font-size:22px}
+    .top{padding:10px 12px;gap:7px}
+    .top h1{font-size:15px;flex:1 1 0;max-width:calc(100vw - 190px);min-width:0}
+    .top a.tag{font-size:12px;padding:3px 7px;flex:0 0 auto}
+    .blog-full{display:none}
+    .toc-toggle{margin-left:0;flex:0 0 auto;padding:4px 8px;font-size:12px}
+    .article{padding:18px 16px;border-radius:12px}
+    .article h1{font-size:21px}
+    .article h2{font-size:18px}
+    .article table{font-size:13.5px}
+    .article pre{padding:12px;border-radius:10px}
   }
 </style>
 </head>
@@ -92,7 +103,7 @@
   <div class="top">
     <span class="logo">拾</span>
     <h1 id="top-title">分享的笔记</h1>
-    <span class="tag" id="top-tag">只读分享</span>
+    <a class="tag" id="top-blog" href="https://blog.073877.xyz/" target="_blank" rel="noopener"><span class="blog-full">我的</span>博客</a>
     <button class="toc-toggle" id="toc-toggle" type="button">目录</button>
   </div>
 
@@ -102,7 +113,7 @@
   </div>
 
   <div class="empty" id="loading">载入中…</div>
-  <div class="foot">由 <a href="/" target="_blank" rel="noopener">拾光随手记</a> 分享 · <span id="foot-date"></span></div>
+  <div class="foot">由 <a href="https://blog.073877.xyz/" target="_blank" rel="noopener">拾光随手记</a> 分享 · <span id="foot-date"></span></div>
 
 <script>
   /* 时间统一按 2026/12/19 09:19 显示，避免不同浏览器语言出现 AM/PM */

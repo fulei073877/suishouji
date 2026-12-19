@@ -220,7 +220,13 @@
     '.sj-item.sj-dragging{opacity:.45;cursor:grabbing;background:var(--sj-surface-2);}',
     '.sj-item.sj-drop-before{box-shadow:inset 0 2px 0 var(--sj-accent,#4c8bf5);}',
     '.sj-item.sj-drop-after{box-shadow:inset 0 -2px 0 var(--sj-accent,#4c8bf5);}',
-    '.sj-item-title{font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-item-head{display:flex;align-items:center;gap:6px;}',
+    '.sj-item-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-share-tag{flex:0 0 auto;font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;',
+    '  color:var(--sj-accent,#7c9cff);background:color-mix(in srgb, currentColor 16%, transparent);',
+    '  border:1px solid color-mix(in srgb, currentColor 32%, transparent);white-space:nowrap;}',
+    '.sj-btn.sj-shared{color:var(--sj-accent,#7c9cff);background:color-mix(in srgb, currentColor 14%, transparent);',
+    '  border-color:color-mix(in srgb, currentColor 30%, transparent);}',
     '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sj-text-3);margin-top:2px;}',
     '.sj-item-ex{font-size:11.5px;color:var(--sj-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;}',
     '.sj-list-tip{position:fixed;z-index:10005;max-width:300px;padding:7px 10px;border-radius:9px;background:var(--sj-bg-solid);',
@@ -711,7 +717,8 @@
 
     els['sj-list'].innerHTML = notes.map(function (n) {
       return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" draggable="true">' +
-        '<div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
+        '<div class="sj-item-head"><div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
+        (n.shareId ? '<span class="sj-share-tag">已分享</span>' : '') + '</div>' +
         '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span><span>' + (n.content || '').length + ' 字</span></div>' +
         '<div class="sj-item-ex">' + esc(excerpt(n.content, 46) || '空笔记') + '</div>' +
         '</div>';
@@ -726,6 +733,16 @@
     els['sj-count'].textContent = text.length + ' 字';
     // 有内容的笔记（= 已经保存过的文档）默认看预览；空白新笔记直接进编辑
     setMode(text.trim() ? 'preview' : 'edit');
+    paintShareState(n);
+  }
+
+  // 这篇有没有分享出去：按钮高亮 + 提示文字
+  function paintShareState(n) {
+    var btn = els['sj-share-btn'];
+    if (!btn) return;
+    var on = !!(n && n.shareId);
+    btn.classList.toggle('sj-shared', on);
+    btn.title = on ? '这篇已经分享出去了（点开可复制或取消）' : '分享这篇（生成只读链接）';
   }
 
   function setMode(mode) {
@@ -1320,6 +1337,8 @@
       $('#sj-share-hint').textContent = '只读链接，拿到就能看；点「取消分享」后立即失效。';
       els['sj-share-modal'].classList.add('sj-open');
       n.shareId = d.shareId;
+      paintShareState(n);
+      renderList();
     }).catch(function (e) { toast(e.message || '生成分享链接失败'); });
   }
 
@@ -1347,6 +1366,8 @@
       n.shareId = '';
       $('#sj-share-url').value = '';
       els['sj-share-modal'].classList.remove('sj-open');
+      paintShareState(n);
+      renderList();
       toast('已取消分享，旧链接失效');
     }).catch(function (e) { toast(e.message || '操作失败'); });
   }
