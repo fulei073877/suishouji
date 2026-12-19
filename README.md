@@ -243,20 +243,85 @@ location /suishouji/ {
 
 写进 .js 文件时改成等价的纯 JS：
 
-```js
-window.SunNoteConfig = {
-    apiBase: 'http://192.168.1.10:8099/api',   // 换成你自己的地址
-    title: '拾光随手记'
-};
+仓库根目录有现成的 `sun-panel-inject.js`，整份贴进 `index.js` 末尾即可（只有开头两个地址要换成你自己的）：
 
-(function () {
-    if (document.getElementById('sj-note-script')) return;
-    var s = document.createElement('script');
-    s.id = 'sj-note-script';
-    s.src = 'http://192.168.1.10:8099/notepad.js';
-    (document.head || document.documentElement).appendChild(s);
+```js
+/*
+Title: 拾光随手记注入
+Author: 拾光
+UpdateTime: 2026-12-18 21:06
+URL: https://blog.073877.xyz
+*/
+(function installSunNote() {
+  // 任何异常都吞掉，避免影响后续模块
+  try {
+    // 幂等：如果之前已安装，先卸载
+    if (window.__SJ_NOTE__ && typeof window.__SJ_NOTE__.destroy === 'function') {
+      try { window.__SJ_NOTE__.destroy(); } catch (e) {}
+    }
+
+    // 拆开 // 避免校验器把 URL 当注释
+    var API_BASE = 'https://fn.073877.xyz:8099/api';
+    var SCRIPT_SRC = 'https://fn.073877.xyz:8099/notepad.js';
+    var SCRIPT_ID = 'sj-note-script';
+
+    // 等页面 + 拾光 • 导航 主应用跑起来再挂，防止和主线程初始化竞争
+    function whenReady(fn) {
+      var fired = false;
+      function go() { if (!fired) { fired = true; setTimeout(fn, 0); } }
+      if (document.readyState === 'complete') return go();
+      window.addEventListener('load', go, { once: true });
+      // 兜底：最多 3 秒后也执行
+      setTimeout(go, 3000);
+    }
+
+    whenReady(function () {
+      try {
+        // 全局配置：title 用 \u 转义，避免中文触发校验问题
+        window.SunNoteConfig = {
+          apiBase: API_BASE,
+          title: '\u62fe\u5149\u968f\u624b\u8bb0'
+        };
+
+        function loadNotepad() {
+          if (document.getElementById(SCRIPT_ID)) return;
+          var s = document.createElement('script');
+          s.id = SCRIPT_ID;
+          s.src = SCRIPT_SRC;
+          s.onerror = function () {
+            console.warn('[note] notepad.js load failed: ' + SCRIPT_SRC);
+          };
+          (document.head || document.documentElement).appendChild(s);
+        }
+
+        loadNotepad();
+
+        function destroy() {
+          try {
+            var el = document.getElementById(SCRIPT_ID);
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+            try { delete window.SunNoteConfig; } catch (_) { window.SunNoteConfig = undefined; }
+          } catch (_) {}
+        }
+
+        window.__SJ_NOTE__ = { destroy: destroy };
+      } catch (err2) {
+        console.error('[note] init error:', err2);
+      }
+    });
+  } catch (err) {
+    console.error('[note] fatal error:', err);
+  }
 })();
 ```
+
+这段比原来那两行多做了三件事，都是踩过坑之后加的：
+
+- **幂等**：先检查 `window.__SJ_NOTE__`，装过就先 `destroy()`，反复刷新不会叠出两个悬浮按钮；
+- **等页面就绪**：`load` 之后再挂（3 秒兜底），不和导航站自己的初始化抢线程；
+- **失败不打扰**：外层 `try/catch` 全吞，`notepad.js` 拉不到只打一条 `console.warn`，导航站照常能用。
+
+> 注意：整段以 `})();` 收尾就行，别在文件末尾补 `/*`、`*/` 这类注释符号——`.js` 文件里留一个没闭合的注释，后面所有代码都会被吃掉。
 
 **注入方式 A：直接改文件（推荐，最不容易出错）**
 
