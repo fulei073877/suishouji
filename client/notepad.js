@@ -343,12 +343,12 @@
     '.sj-modal{position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.5);}',
     /* 应用内小弹窗：输入 / 确认，替代浏览器 prompt、confirm */
     '.sj-dlg{position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.5);padding:18px;}',
-    '.sj-dlg-box{width:min(320px,90vw);background:var(--sj-bg-solid);color:var(--sj-text);border:1px solid var(--sj-border);',
-    'border-radius:14px;padding:16px 16px 12px;box-shadow:var(--sj-shadow);font-family:inherit;}',
+    '.sj-dlg-box{width:min(320px,90vw);background:var(--sj-bg-solid,#fff);color:var(--sj-text,#182033);border:1px solid var(--sj-border,rgba(16,22,45,.1));',
+    'border-radius:14px;padding:16px 16px 12px;box-shadow:var(--sj-shadow,0 24px 70px rgba(20,26,60,.22));font-family:inherit;}',
     '.sj-dlg-box h4{margin:0 0 8px;font-size:14.5px;line-height:1.4;word-break:break-word;}',
-    '.sj-dlg-box p{margin:0 0 12px;font-size:12.5px;color:var(--sj-text-2);line-height:1.65;white-space:pre-wrap;word-break:break-word;}',
-    '.sj-dlg-box input{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border);border-radius:10px;',
-    'background:var(--sj-surface);color:var(--sj-text);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
+    '.sj-dlg-box p{margin:0 0 12px;font-size:12.5px;color:var(--sj-text-2,rgba(24,32,51,.62));line-height:1.65;white-space:pre-wrap;word-break:break-word;}',
+    '.sj-dlg-box input{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border,rgba(16,22,45,.1));border-radius:10px;',
+    'background:var(--sj-surface,rgba(16,22,45,.045));color:var(--sj-text,#182033);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
     '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
     '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
     '.sj-dlg-acts .sj-btn{min-width:66px;justify-content:center;}',
@@ -842,7 +842,9 @@
       acts.appendChild(ok);
       box.appendChild(acts);
       mask.appendChild(box);
-      document.body.appendChild(mask);
+      // 挂在随手记根节点里：主题变量（.sj-light/.sj-dark）才生效
+      var host = document.getElementById('sj-note-root') || document.body;
+      host.appendChild(mask);
 
       var closed = false;
       function close(val) {
