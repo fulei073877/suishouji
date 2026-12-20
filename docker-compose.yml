@@ -19,6 +19,9 @@ services:
       TOKEN_TTL: "604800"
       # 数据目录固定为 /data（对应下面的卷），页面上不能改
       DATA_DIR: "/data"
+      # 内存占用（Node 版）。想让数字更小就把半空间再压低；改完 docker compose up -d 生效
+      # 默认 2/96 已比 Node 原生省 20~30MB；再省可试 1/64（笔记特别多时别低于 64）
+      NODE_OPTIONS: "${NODE_OPTIONS:---max-semi-space-size=2 --max-old-space-size=96}"
       # 可选：固定登录密钥。不填就首次启动自动生成 /data/secret.key（推荐留空）
       # TOKEN_SECRET: "改成你自己的长随机串"
     volumes:

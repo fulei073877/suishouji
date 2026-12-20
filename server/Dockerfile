@@ -6,9 +6,12 @@ COPY server/server.js ./server/server.js
 COPY server/adduser.js ./server/adduser.js
 COPY client/ ./client/
 
+# 常驻内存优化：新生代半空间从默认 16MB×2 压到 2MB×2，老生代封顶 96MB。
+# 想再省：compose 里把 NODE_OPTIONS 改成 "--max-semi-space-size=1 --max-old-space-size=64"
 ENV PORT=8099 \
     HOST=0.0.0.0 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    NODE_OPTIONS="--max-semi-space-size=2 --max-old-space-size=96"
 
 VOLUME ["/data"]
 EXPOSE 8099

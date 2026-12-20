@@ -513,7 +513,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    return send(res, req, 200, { ok: true, name: 'suishouji', version: VERSION, time: Date.now() });
+    const mem = process.memoryUsage();
+    return send(res, req, 200, {
+      ok: true, name: 'suishouji', version: VERSION, time: Date.now(),
+      mem: { rssMB: +(mem.rss / 1048576).toFixed(1), heapMB: +(mem.heapUsed / 1048576).toFixed(1) },
+      notes: (db.notes || []).length
+    });
   }
 
   // 笔记里引用的图片：公开读（文件名随机，不好猜），方便 <img> 直接加载

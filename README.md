@@ -641,6 +641,46 @@ docker compose -f docker-compose.sun-panel.yml up -d --build
 
 只重建有改动的镜像，`data/`、`Sun-Panel/conf` 都在宿主机上，不会被动。
 
+## 十二点半、内存占用（为什么 100 多 MB，还能不能更小）
+
+先说结论：**100 MB 里绝大部分是 Node 运行时自己的底子，不是笔记占的**；不换运行时的话，能压到 **60～75 MB 上下**，再往下就得牺牲启动速度或换技术栈。
+
+为什么会有这 100 MB：
+
+| 来源 | 大致量级 | 说明 |
+| --- | --- | --- |
+| V8 新生代（semi-space） | 16 MB × 2 = 32 MB | Node 默认给两半各 16 MB，小服务完全用不上 |
+| 老生代堆 + 编译代码 | 20～35 MB | JIT 编译后的机器码、内置模块 |
+| 线程栈 / 线程池 | 10～20 MB | libuv 线程池、V8 后台线程 |
+| 笔记数据本身 | 通常 < 5 MB | 纯文本；**如果笔记里塞了大量 base64 图片就会明显变大** |
+| `docker stats` 里的 page cache | 10～30 MB | 读 `client/` 静态文件、写日志留下的缓存，**可回收**，不是真的被吃掉 |
+
+怎么把数字压下来（仓库已默认做好前两条）：
+
+1. **收紧 V8 新生代**：`--max-semi-space-size=2`（默认 16），这一条最见效，通常直接省 20～30 MB。
+2. **给老生代封顶**：`--max-old-space-size=96`，防止长时间运行后堆一味长大；笔记特别多的可以抬到 128。
+3. 两条已经写进镜像的 `ENV NODE_OPTIONS`，compose 里也留了同名变量。想更省，在 compose 的 `environment` 里覆盖：
+
+   ```yaml
+   environment:
+     NODE_OPTIONS: "--max-semi-space-size=1 --max-old-space-size=64"
+   ```
+
+   改完 `docker compose up -d`（不用 `--build`）就生效。
+4. 极端一点再加 `--jitless`：还能再省 10～15 MB，代价是启动和渲染稍慢。这个服务并不吃 CPU，真在乎内存可以试；觉得慢就删掉。
+5. 定期重启也能把堆还回去：`restart: unless-stopped` 的容器用 `docker restart suishouji` 即可。
+
+看自己到底占多少，别只信 Docker 面板：
+
+```bash
+docker stats --no-stream suishouji          # 面板口径（含可回收缓存）
+curl -s http://127.0.0.1:8099/api/health    # 服务自报：mem.rssMB / mem.heapMB / notes 条数
+```
+
+`/api/health` 里的 `mem.rssMB` 是进程真正常驻的内存；如果它远小于面板数字，说明剩下的是 page cache，可以不管。
+
+最后一句实话：想做到 10 MB 级别，只有换运行时（Go / Rust / Bun 单文件二进制）才行，那等于重写；对这个量级的个人笔记服务，压到 60～75 MB 已经完全够用，没必要为几十兆重写一套。
+
 ## 十三、排错速查
 
 ### 更新完了还是老版本？
