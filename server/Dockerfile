@@ -18,10 +18,11 @@ ENV PORT=8099 \
 VOLUME ["/data"]
 EXPOSE 8099
 
-# 体检用 busybox wget：以前用 node -e 探测，每 30 秒会临时起一个 30~40MB 的 Node 进程，
-# docker stats 采样正好撞上就会看到「内存 100 多兆」。换成 wget 后这个尖峰没了。
+# 体检优先用 busybox wget（不额外起 Node 进程）：老版用 node -e 每 30 秒探活，
+# 那个临时进程要 30~40MB，docker stats 采样撞上就显得「内存 100 多兆」。
+# 万一环境里没有 wget，才回退到 node 探测。
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8099/api/health || exit 1
+    CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8099/api/health || node -e "fetch('http://127.0.0.1:8099/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 WORKDIR /app/server
 CMD ["node", "server.js"]
