@@ -79,7 +79,7 @@
       <label for="base">服务器地址</label>
       <input id="base" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
              placeholder="http://192.168.1.10:8099">
-      <div class="hint">填随手记服务端的地址，带端口，不用写 /api。比如 <b>http://fn.073877.xyz:8099</b></div>
+      <div class="hint">填随手记服务端的地址，带端口，不用写 /api。比如 <b>http://192.168.1.10:8099</b></div>
     </div>
     <div class="field">
       <label for="pass">密码</label>
@@ -115,7 +115,6 @@
 
   var savedBase = saved(LS_BASE);
   // 服务器地址默认留空，由用户自己填（连过一次才回填上次的地址）
-  var ownOrigin = location.protocol === 'file:' ? '' : location.origin;
   baseEl.value = savedBase || '';
 
   if (savedBase) {
