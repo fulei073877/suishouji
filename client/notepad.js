@@ -1334,14 +1334,51 @@
       skipDup = !confirm('已有同名笔记：' + show + '\n\n点「确定」= 照样导入（同名会并存两条）\n点「取消」= 跳过重名的，其它照导');
     }
     var added = 0, skipped = 0;
+    var fresh = [];
     list.forEach(function (x) {
       if (skipDup && exist[normTitle(x.title)]) { skipped++; return; }
-      state.notes.unshift({ id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true });
+      var one = { id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true };
+      fresh.push(one);
       added++;
     });
+    // 保持文件里的先后顺序：整批放到最前面，而不是逐条 unshift 变成倒序
+    if (fresh.length) state.notes = fresh.concat(state.notes);
     renderList();
     if (added && pickFirst) selectNote(state.notes[0].id);
     var msg = '导入 ' + added + ' 条' + (skipped ? '，跳过 ' + skipped + ' 条重名' : '');
+
+    // 已登录：导入的每条都立刻存到服务器。
+    // 以前只留在浏览器里，刷新一次就只剩手动点开保存过的那一条。
+    if (added && state.token && fresh.length) {
+      toast(msg + '，正在保存到服务器…');
+      // 服务器列表按 updatedAt 倒序排；这里倒着顺序逐条上传（每条隔 12ms），
+      // 刷新后顺序才和文件里的先后一致，不会变成倒序或乱序。
+      var okCount = 0;
+      var queue = fresh.slice().reverse();
+      var step = function (i) {
+        if (i >= queue.length) {
+          renderList();
+          if (pickFirst && fresh.length) selectNote(fresh[0].id);
+          toast('已保存 ' + okCount + ' / ' + added + ' 条到服务器' + (okCount < added ? '（' + (added - okCount) + ' 条留在本地，检查登录状态或网络）' : ''));
+          return;
+        }
+        var n = queue[i];
+        api('/notes', { method: 'POST', body: { title: n.title || '未命名笔记', content: n.content || '' } })
+          .then(function (d) {
+            var saved = (d && d.note) || d || {};
+            if (saved.id) n.id = saved.id;
+            n.local = false;
+            if (saved.createdAt) n.createdAt = saved.createdAt;
+            okCount++;
+          })
+          .catch(function () { /* 单条失败不影响其它 */ })
+          .then(function () {
+            setTimeout(function () { step(i + 1); }, 12);
+          });
+      };
+      step(0);
+      return;
+    }
     toast(msg + (state.token ? '' : '，登录后自动上传'));
   }
 
@@ -1397,8 +1434,10 @@
     }).catch(function (e) { toast(e.message || '操作失败'); });
   }
 
-  function importFile(file) {
+  // 读一个文件 → 解析成 [{title, content, createdAt}]，交给上层合并提交（不再各自提交，避免互相覆盖）
+  function parseFile(file, done) {
     var reader = new FileReader();
+    reader.onerror = function () { toast('读不了 ' + file.name); done([]); };
     reader.onload = function () {
       var text = String(reader.result || '');
       var isJson = /\.json$/i.test(file.name);
@@ -1410,7 +1449,8 @@
           if (arr && !Array.isArray(arr)) arr = arr.notes || arr.data || arr.list || arr;
           if (!Array.isArray(arr)) throw new Error('格式不对');
         } catch (e) {
-          return toast('JSON 解析失败');
+          toast('JSON 解析失败：' + file.name);
+          return done([]);
         }
         var list = [];
         arr.forEach(function (n) {
@@ -1418,7 +1458,7 @@
           var body = n.content != null ? n.content : (n.text != null ? n.text : (n.body != null ? n.body : ''));
           list.push({ title: n.title || n.name || '导入的笔记', content: String(body), createdAt: n.created || n.createdAt });
         });
-        return commitImported(list, false);
+        return done(list);
       }
       // Markdown：默认整篇当成一条笔记。
       // 只有当文件明显是分段备份（多个一级标题 / --- 分隔）时，才问一句要不要拆
@@ -1430,7 +1470,7 @@
         segs = text.split(/^\s*#\s+/m);
       }
       segs = segs.map(function (s) { return String(s).trim(); }).filter(Boolean);
-      if (segs.length > 1 && !confirm('这个文件里看得出 ' + segs.length + ' 段内容，要拆成 ' + segs.length + ' 条笔记吗？\n\n点「取消」= 整篇当作一条笔记导入')) {
+      if (segs.length > 1 && !confirm('「' + file.name + '」里看得出 ' + segs.length + ' 段内容，要拆成 ' + segs.length + ' 条笔记吗？\n\n点「取消」= 整篇当作一条笔记导入')) {
         segs = [];
       }
       if (segs.length > 1) {
@@ -1444,11 +1484,31 @@
           var h = m ? m[1].trim() : (title + '-' + (++k));
           return { title: h, content: body.replace(/^\s*\n/, '') };
         });
-        return commitImported(batch.reverse(), false);   // reverse 保持原文件里的先后顺序
+        return done(batch);                          // 顺序交给 commitImported 统一处理
       }
-      commitImported([{ title: title, content: text }], true);
+      done([{ title: title, content: text }]);
     };
     reader.readAsText(file, 'utf-8');
+  }
+
+  // 一次选/拖多个文件：逐个解析完再一起提交，不丢任何一篇
+  function importFiles(files) {
+    var arr = Array.prototype.slice.call(files || []).filter(function (f) {
+      return /\.(md|markdown|txt|json)$/i.test(f.name);
+    });
+    if (!arr.length) return toast('只支持 .md / .markdown / .txt / .json');
+    var all = [], i = 0;
+    (function next() {
+      if (i >= arr.length) {
+        if (!all.length) return toast('没有可导入的内容');
+        return commitImported(all, true);
+      }
+      var f = arr[i++];
+      parseFile(f, function (list) {
+        if (list && list.length) all = all.concat(list);
+        next();
+      });
+    })();
   }
 
   /* ================= 登录 ================= */
@@ -1864,11 +1924,12 @@
     var fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = '.md,.markdown,.txt,.json';
+    fileInput.multiple = true;                 // 一次可以选多个文档，全部导入
     fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
     $('#sj-import-btn').addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function (e) {
-      if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);
+      if (e.target.files && e.target.files.length) importFiles(e.target.files);
       e.target.value = '';
     });
 
@@ -1962,10 +2023,13 @@
     els['sj-note-input'].addEventListener('dragover', function (e) { e.preventDefault(); });
     els['sj-note-input'].addEventListener('drop', function (e) {
       var files = (e.dataTransfer && e.dataTransfer.files) || [];
+      if (!files.length) return;
       var imgs = Array.prototype.filter.call(files, function (f) { return /^image\//.test(f.type); });
-      if (!imgs.length) return;
+      var docs = Array.prototype.filter.call(files, function (f) { return /\.(md|markdown|txt|json)$/i.test(f.name); });
+      if (!imgs.length && !docs.length) return;
       e.preventDefault();
-      uploadImages(imgs);
+      if (imgs.length) uploadImages(imgs);
+      if (docs.length) importFiles(docs);
     });
 
     els['sj-toggle-side'].addEventListener('click', function () {
