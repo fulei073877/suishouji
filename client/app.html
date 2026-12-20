@@ -91,8 +91,7 @@
   </div>
 
   <div class="foot" id="foot">
-    笔记只存在你自己的服务器上 · <a href="https://blog.073877.xyz/" target="_blank" rel="noopener">博客</a><br>
-    用浏览器菜单里的「添加到主屏幕」，就能当 app 用
+    © 2026 拾光随手记 · 保留所有权利 · <a href="https://blog.073877.xyz/" target="_blank" rel="noopener">博客</a>
   </div>
 </div>
 
@@ -115,9 +114,9 @@
   function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
   var savedBase = saved(LS_BASE);
-  // 默认帮用户填好：如果这个页面本身就是随手记服务端给的，就是它自己的地址
+  // 服务器地址默认留空，由用户自己填（连过一次才回填上次的地址）
   var ownOrigin = location.protocol === 'file:' ? '' : location.origin;
-  baseEl.value = savedBase || ownOrigin;
+  baseEl.value = savedBase || '';
 
   if (savedBase) {
     $('brandSub').textContent = savedBase.replace(/^https?:\/\//, '');
@@ -129,7 +128,7 @@
 
   $('switchBtn').addEventListener('click', function () {
     drop(LS_BASE); drop(LS_TOKEN); drop(LS_USER);
-    baseEl.value = ownOrigin;
+    baseEl.value = '';
     $('brandSub').textContent = '连上你自己的服务器，笔记都在那边';
     $('switch').classList.remove('on');
     baseEl.focus();
@@ -151,11 +150,21 @@
     save(LS_USER, user || '');
     $('entry').style.display = 'none';
     $('sj-boot').classList.add('on');
+    // 重新进入前先清掉上一次加载的脚本和面板，避免重复实例
+    try {
+      var oldScript = document.querySelector('script[data-sj-entry]');
+      if (oldScript && oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+      var oldRoot = document.getElementById('sj-note-root');
+      if (oldRoot && oldRoot.parentNode) oldRoot.parentNode.removeChild(oldRoot);
+      delete window.__SJ_NOTE_LOADED__;
+      window.SJ_READY = false;
+    } catch (e0) {}
     window.SunNoteConfig = {
       apiBase: base + '/api',
       title: '拾光随手记',
       blog: 'https://blog.073877.xyz/',
-      standalone: true
+      standalone: true,
+      onLogout: backToEntry
     };
     bootFail = function (msg) {
       clearTimeout(bootTimer);
@@ -170,6 +179,7 @@
     }, 10000);
 
     var s = document.createElement('script');
+    s.setAttribute('data-sj-entry', '1');
     s.src = base + '/notepad.js?v=' + Date.now();
     s.onload = function () {
       clearTimeout(bootTimer);
@@ -180,6 +190,28 @@
       bootFail('连不上这个地址，确认服务器地址、端口和网络是否可达');
     };
     document.head.appendChild(s);
+  }
+
+  // 退出登录：回到入口页，清掉令牌和本机缓存，地址留空
+  function backToEntry() {
+    try { stopBoot(); } catch (e) {}
+    drop(LS_TOKEN); drop(LS_USER);
+    try { localStorage.removeItem('sj_note_draft'); } catch (e) {}
+    try { localStorage.removeItem('sj_note_folders'); } catch (e) {}
+    try { delete window.__SJ_NOTE_LOADED__; } catch (e) {}
+    window.SJ_READY = false;
+    var root = document.getElementById('sj-note-root');
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    var oldScript = document.querySelector('script[data-sj-entry]');
+    if (oldScript && oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+    $('sj-boot').classList.remove('on');
+    $('entry').style.display = '';
+    baseEl.value = '';
+    passEl.value = '';
+    $('brandSub').textContent = '连上你自己的服务器，笔记都在那边';
+    $('switch').classList.remove('on');
+    fail('');
+    setTimeout(function () { try { baseEl.focus(); } catch (e) {} }, 50);
   }
 
   function login(base, pass) {

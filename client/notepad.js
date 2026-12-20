@@ -2549,7 +2549,19 @@
 
     els['sj-login-btn'].addEventListener('click', function () {
       if (state.user) {
+        // 入口页托管模式（手机 App / 入口页）：退出就是回登录页，不在笔记界面停留
+        var backToEntry = typeof CFG.onLogout === 'function';
         setLoggedOut(false);
+        if (backToEntry) {
+          writeLocalNotes([]);
+          state.notes = [];
+          state.currentId = null;
+          state.folders = [];
+          renderList();
+          paintEditor();
+          try { CFG.onLogout(); } catch (e) {}
+          return;
+        }
         // 退出登录不清数据：把服务器笔记转成本地笔记，之后只存在本机浏览器
         state.notes = (state.notes || []).map(function (n) {
           return {
