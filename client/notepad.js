@@ -341,6 +341,17 @@
     '.sj-dot.sj-warn{background:#ffb020;}',
 
     '.sj-modal{position:fixed;inset:0;z-index:10001;display:none;align-items:center;justify-content:center;background:rgba(5,8,20,.5);}',
+    /* 应用内小弹窗：输入 / 确认，替代浏览器 prompt、confirm */
+    '.sj-dlg{position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.5);padding:18px;}',
+    '.sj-dlg-box{width:min(320px,90vw);background:var(--sj-bg-solid);color:var(--sj-text);border:1px solid var(--sj-border);',
+    'border-radius:14px;padding:16px 16px 12px;box-shadow:var(--sj-shadow);font-family:inherit;}',
+    '.sj-dlg-box h4{margin:0 0 8px;font-size:14.5px;line-height:1.4;word-break:break-word;}',
+    '.sj-dlg-box p{margin:0 0 12px;font-size:12.5px;color:var(--sj-text-2);line-height:1.65;white-space:pre-wrap;word-break:break-word;}',
+    '.sj-dlg-box input{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border);border-radius:10px;',
+    'background:var(--sj-surface);color:var(--sj-text);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
+    '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
+    '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
+    '.sj-dlg-acts .sj-btn{min-width:66px;justify-content:center;}',
     '.sj-modal.sj-open{display:flex;}',
     '.sj-modal-box{width:min(340px,90vw);background:var(--sj-bg-solid);color:var(--sj-text);border:1px solid var(--sj-border);',
     'border-radius:14px;padding:18px;box-shadow:var(--sj-shadow);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}',
@@ -786,6 +797,101 @@
     toast._t = setTimeout(function () { els['sj-toast'].classList.remove('sj-on'); }, 1900);
   }
 
+  /* ---------------- 应用内输入框 / 确认框（替代浏览器的 prompt、confirm） ---------------- */
+  function sjDialog(opts) {
+    return new Promise(function (resolve) {
+      var o = opts || {};
+      var mask = document.createElement('div');
+      mask.className = 'sj-dlg';
+      var box = document.createElement('div');
+      box.className = 'sj-dlg-box';
+
+      if (o.title) {
+        var h = document.createElement('h4');
+        h.textContent = o.title;
+        box.appendChild(h);
+      }
+      if (o.message) {
+        var p = document.createElement('p');
+        p.textContent = o.message;
+        box.appendChild(p);
+      }
+
+      var input = null;
+      if (o.input) {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.value = o.value || '';
+        input.placeholder = o.placeholder || '';
+        input.maxLength = o.maxLength || 40;
+        input.setAttribute('autocomplete', 'off');
+        box.appendChild(input);
+      }
+
+      var acts = document.createElement('div');
+      acts.className = 'sj-dlg-acts';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'sj-btn';
+      cancel.textContent = o.cancelText || '取消';
+      var ok = document.createElement('button');
+      ok.type = 'button';
+      ok.className = 'sj-btn sj-primary';
+      ok.textContent = o.okText || '确定';
+      acts.appendChild(cancel);
+      acts.appendChild(ok);
+      box.appendChild(acts);
+      mask.appendChild(box);
+      document.body.appendChild(mask);
+
+      var closed = false;
+      function close(val) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+        resolve(val);
+      }
+      function submit() {
+        if (!input) return close(true);
+        var v = String(input.value || '').trim();
+        if (o.required && !v) {
+          input.style.borderColor = '#e5484d';
+          try { input.focus(); } catch (e) {}
+          return;
+        }
+        close(v);
+      }
+      function onKey(e) {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(input ? null : false); }
+      }
+      ok.addEventListener('click', function (e) { e.preventDefault(); submit(); });
+      cancel.addEventListener('click', function (e) { e.preventDefault(); close(input ? null : false); });
+      mask.addEventListener('click', function (e) { if (e.target === mask) close(input ? null : false); });
+      document.addEventListener('keydown', onKey, true);
+
+      setTimeout(function () {
+        try {
+          if (input) { input.focus(); input.select(); } else { ok.focus(); }
+        } catch (e) {}
+      }, 60);
+    });
+  }
+
+  // 输入框：Promise<string|null>，取消返回 null
+  function sjAsk(opts) {
+    var o = opts || {};
+    o.input = true;
+    return sjDialog(o);
+  }
+  // 确认框：Promise<boolean>
+  function sjConfirm(opts) {
+    var o = opts || {};
+    o.input = false;
+    return sjDialog(o).then(function (v) { return v === true; });
+  }
+
   // 复制到剪贴板：优先 async API，被浏览器限制时退回 execCommand
   function copyText(text, okMsg) {
     function done() { toast(okMsg || '已复制'); }
@@ -857,37 +963,56 @@
   }
   function createFolder() {
     if (!state.token) return toast('登录后才能建文件夹');
-    var name = window.prompt('新建文件夹', '');
-    if (name == null) return;
-    name = String(name).trim();
-    if (!name) return;
-    api('/folders', { method: 'POST', body: { name: name } }).then(function (d) {
-      state.folders.push(d.folder);
-      renderList();
-      toast('已新建文件夹「' + d.folder.name + '」');
-    }).catch(function (e) { toast(e.message || '新建失败'); });
+    sjAsk({
+      title: '新建文件夹',
+      placeholder: '比如 工作 / 随笔 / 收藏',
+      okText: '创建',
+      required: true,
+      maxLength: 24
+    }).then(function (name) {
+      if (name == null) return;
+      if (!name) return toast('文件夹名字不能为空');
+      api('/folders', { method: 'POST', body: { name: name } }).then(function (d) {
+        state.folders.push(d.folder);
+        renderList();
+        toast('已新建文件夹「' + d.folder.name + '」');
+      }).catch(function (e) { toast(e.message || '新建失败'); });
+    });
   }
   function renameFolder(fid) {
     var old = folderName(fid);
-    var name = window.prompt('重命名文件夹', old || '');
-    if (name == null) return;
-    name = String(name).trim();
-    if (!name || name === old) return;
-    api('/folders/' + fid, { method: 'PUT', body: { name: name } }).then(function (d) {
-      state.folders = state.folders.map(function (f) { return f.id === fid ? d.folder : f; });
-      renderList();
-      toast('已改名');
-    }).catch(function (e) { toast(e.message || '改名失败'); });
+    sjAsk({
+      title: '重命名文件夹',
+      value: old || '',
+      okText: '保存',
+      required: true,
+      maxLength: 24
+    }).then(function (name) {
+      if (name == null || name === old) return;
+      if (!name) return toast('文件夹名字不能为空');
+      api('/folders/' + fid, { method: 'PUT', body: { name: name } }).then(function (d) {
+        state.folders = state.folders.map(function (f) { return f.id === fid ? d.folder : f; });
+        renderList();
+        toast('已改名');
+      }).catch(function (e) { toast(e.message || '改名失败'); });
+    });
   }
   function removeFolder(fid) {
     var cnt = state.notes.filter(function (n) { return n.folderId === fid; }).length;
-    if (!window.confirm('删除文件夹「' + folderName(fid) + '」？\n里面的 ' + cnt + ' 条笔记会退回「未分类」，笔记本身不会删。')) return;
-    api('/folders/' + fid, { method: 'DELETE' }).then(function () {
-      state.folders = state.folders.filter(function (f) { return f.id !== fid; });
-      state.notes.forEach(function (n) { if (n.folderId === fid) delete n.folderId; });
-      renderList();
-      toast('文件夹已删除，笔记已退回未分类');
-    }).catch(function (e) { toast(e.message || '删除失败'); });
+    sjConfirm({
+      title: '删除文件夹「' + folderName(fid) + '」？',
+      message: '里面的 ' + cnt + ' 条笔记会退回「未分类」，笔记本身不会删。',
+      okText: '删除',
+      cancelText: '取消'
+    }).then(function (ok) {
+      if (!ok) return;
+      api('/folders/' + fid, { method: 'DELETE' }).then(function () {
+        state.folders = state.folders.filter(function (f) { return f.id !== fid; });
+        state.notes.forEach(function (n) { if (n.folderId === fid) delete n.folderId; });
+        renderList();
+        toast('文件夹已删除，笔记已退回未分类');
+      }).catch(function (e) { toast(e.message || '删除失败'); });
+    });
   }
   // 文件夹右侧「⋯」的小菜单（重命名 / 删除）
   function showFolderMenu(fid, anchor) {
@@ -1511,22 +1636,31 @@
       var serverNotes = data.notes || [];
       var localNotes = readLocalNotes();
       // 服务器空了、但本机还留着上次同步的副本 → 问一下要不要恢复（防止更新/重启后笔记像“消失”）
+      var ask = Promise.resolve(false);
       if (!serverNotes.length && localNotes.length) {
-        if (window.confirm('服务器上现在没有笔记了。\n本机浏览器里还留着上次同步的 ' + localNotes.length + ' 条，要恢复到服务器吗？')) {
+        ask = sjConfirm({
+          title: '服务器上现在没有笔记',
+          message: '本机还留着上次同步的 ' + localNotes.length + ' 条，要恢复到服务器吗？',
+          okText: '恢复到服务器',
+          cancelText: '不用'
+        });
+      }
+      return ask.then(function (ok) {
+        if (ok) {
           return restoreLocalToServer(localNotes).then(function (n) {
             toast('已恢复 ' + n + ' 条笔记');
             return loadNotes();
           });
         }
-      }
-      state.notes = serverNotes;
-      writeLocalNotes(state.notes);
-      renderList();
-      var alive = state.notes.some(function (n) { return n.id === state.currentId; });
-      if (!alive) {
-        if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
-        else { state.currentId = null; paintEditor(); }
-      }
+        state.notes = serverNotes;
+        writeLocalNotes(state.notes);
+        renderList();
+        var alive = state.notes.some(function (n) { return n.id === state.currentId; });
+        if (!alive) {
+          if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
+          else { state.currentId = null; paintEditor(); }
+        }
+      });
     }).catch(function (err) {
       state.notes = readLocalNotes();
       renderList();
@@ -1735,11 +1869,20 @@
     list.forEach(function (x) {
       if (exist[normTitle(x.title)] && dups.indexOf(x.title) < 0) dups.push(x.title);
     });
-    var skipDup = false;
+    var show = '';
     if (dups.length) {
-      var show = dups.slice(0, 5).join('、') + (dups.length > 5 ? ' 等 ' + dups.length + ' 条' : '');
-      skipDup = !confirm('已有同名笔记：' + show + '\n\n点「确定」= 照样导入（同名会并存两条）\n点「取消」= 跳过重名的，其它照导');
+      show = dups.slice(0, 5).join('、') + (dups.length > 5 ? ' 等 ' + dups.length + ' 条' : '');
+      sjConfirm({
+        title: '有重名笔记',
+        message: '已经存在：' + show + '\n\n「照样导入」同名会并存两条；「跳过重名」只导不同名的。',
+        okText: '照样导入',
+        cancelText: '跳过重名'
+      }).then(function (ok) { doCommit(!ok); });
+      return;
     }
+    doCommit(false);
+
+    function doCommit(skipDup) {
     var added = 0, skipped = 0;
     var fresh = [];
     list.forEach(function (x) {
@@ -1787,6 +1930,7 @@
       return;
     }
     toast(msg + (state.token ? '' : '，登录后自动上传'));
+    }
   }
 
   /* ---- 单篇分享 ---- */
@@ -1877,21 +2021,27 @@
         segs = text.split(/^\s*#\s+/m);
       }
       segs = segs.map(function (s) { return String(s).trim(); }).filter(Boolean);
-      if (segs.length > 1 && !confirm('「' + file.name + '」里看得出 ' + segs.length + ' 段内容，要拆成 ' + segs.length + ' 条笔记吗？\n\n点「取消」= 整篇当作一条笔记导入')) {
-        segs = [];
-      }
       if (segs.length > 1) {
-        var k = 0;
-        var batch = segs.map(function (seg) {
-          var nl = seg.indexOf('\n');
-          var head = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
-          var body = nl >= 0 ? seg.slice(nl + 1) : '';
-          var m = head.match(/^#{1,6}\s+(.+)$/);
-          if (!m) body = seg;                       // 开头没有标题行，整段当正文
-          var h = m ? m[1].trim() : (title + '-' + (++k));
-          return { title: h, content: body.replace(/^\s*\n/, '') };
+        sjConfirm({
+          title: '要拆成多条吗？',
+          message: '「' + file.name + '」里看得出 ' + segs.length + ' 段内容。',
+          okText: '拆成 ' + segs.length + ' 条',
+          cancelText: '整篇一条'
+        }).then(function (split) {
+          if (!split) return done([{ title: title, content: text }]);
+          var k = 0;
+          var batch = segs.map(function (seg) {
+            var nl = seg.indexOf('\n');
+            var head = (nl >= 0 ? seg.slice(0, nl) : seg).trim();
+            var body = nl >= 0 ? seg.slice(nl + 1) : '';
+            var m = head.match(/^#{1,6}\s+(.+)$/);
+            if (!m) body = seg;                       // 开头没有标题行，整段当正文
+            var h = m ? m[1].trim() : (title + '-' + (++k));
+            return { title: h, content: body.replace(/^\s*\n/, '') };
+          });
+          done(batch);                                // 顺序交给 commitImported 统一处理
         });
-        return done(batch);                          // 顺序交给 commitImported 统一处理
+        return;
       }
       done([{ title: title, content: text }]);
     };
