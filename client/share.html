@@ -77,6 +77,31 @@
     padding:14px 16px;overflow-x:hidden;margin:1em 0;white-space:pre-wrap;word-break:break-word}
   .article pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;
     white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+  .article pre{position:relative}
+  /* 左侧行号 + 竖线 */
+  .hljs-comment,.hljs-quote{color:#8b93a5;font-style:italic}
+  .hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-doctag{color:#8250df}
+  .hljs-string,.hljs-attr,.hljs-regexp{color:#0a7d3f}
+  .hljs-number,.hljs-built_in,.hljs-symbol{color:#9a6700}
+  .hljs-title,.hljs-name,.hljs-section{color:#0550ae}
+  .hljs-variable,.hljs-template-variable,.hljs-params{color:#b35900}
+  .sj-code{counter-reset:sjln;display:block}
+  .sj-line{display:block;counter-increment:sjln;position:relative;padding-left:2.7em}
+  .sj-line::before{content:counter(sjln);position:absolute;left:0;width:1.75em;text-align:right;padding-right:6px;
+    border-right:1px solid var(--code-border);color:var(--sub);opacity:.75;-webkit-user-select:none;user-select:none}
+  .article pre.sj-has-fold{border-radius:12px 12px 0 0;margin-bottom:0}
+  .article pre.sj-fold{overflow:hidden}
+  .article pre.sj-fold .sj-line:nth-child(n+13){display:none}
+  .article pre.sj-fold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;
+    background:linear-gradient(to bottom,rgba(0,0,0,0),var(--code-bg));pointer-events:none}
+  /* 折叠条：贴住代码块底边，满宽一条 */
+  .fold-more{margin:0 0 1.1em}
+  .fold-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:40px;
+    border:1px solid var(--code-border);border-top:0;border-radius:0 0 12px 12px;background:var(--code-bg);
+    color:var(--sub);font-size:12.5px;cursor:pointer;font-family:inherit;transition:background-color .15s,color .15s}
+  .fold-btn:hover{color:var(--text)}
+  .fold-btn svg{transition:transform .18s}
+  .fold-btn.open svg{transform:rotate(180deg)}
   .article hr{border:0;border-top:1px solid var(--line);margin:2em 0}
 
   .foot{text-align:center;color:var(--sub);font-size:12.5px;padding:8px 20px 36px}
@@ -116,7 +141,7 @@
   </div>
 
   <div class="empty" id="loading">载入中…</div>
-  <div class="foot">由 <a href="https://blog.073877.xyz/" target="_blank" rel="noopener">拾光随手记</a> 分享 · <span id="foot-date"></span></div>
+  <div class="foot">由<span id="foot-author">拾光随手记</span>分享 · <span id="foot-date"></span></div>
 
 <script>
   /* 时间统一按 2026/12/19 09:19 显示，避免不同浏览器语言出现 AM/PM */
@@ -129,7 +154,7 @@
   }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
 <script>
 (function () {
   var m = location.pathname.match(/^\/s\/([\w-]+)/);
@@ -182,7 +207,80 @@
           })
         : null;
 
+      function numberCodeLines(codeEl) {
+        if (!codeEl || !codeEl.childNodes.length || codeEl.querySelector('.sj-line')) return;
+        var lines = [], stack = [];
+        function cur() { return stack.length ? stack[stack.length - 1] : lines[lines.length - 1]; }
+        function newLine() {
+          var d = document.createElement('span');
+          d.className = 'sj-line';
+          lines.push(d);
+          var parent = d;
+          for (var i = 0; i < stack.length; i++) {
+            var clone = stack[i].cloneNode(false);
+            parent.appendChild(clone);
+            stack[i] = clone;
+            parent = clone;
+          }
+        }
+        function visit(node) {
+          if (node.nodeType === 3) {
+            var parts = String(node.nodeValue).split('\n');
+            for (var i = 0; i < parts.length; i++) {
+              if (i > 0) newLine();
+              if (parts[i]) cur().appendChild(document.createTextNode(parts[i]));
+            }
+            return;
+          }
+          if (node.nodeType !== 1) return;
+          var clone = node.cloneNode(false);
+          cur().appendChild(clone);
+          stack.push(clone);
+          Array.prototype.forEach.call(node.childNodes, visit);
+          stack.pop();
+        }
+        var kids = Array.prototype.slice.call(codeEl.childNodes);
+        var first = document.createElement('span');
+        first.className = 'sj-line';
+        lines.push(first);
+        Array.prototype.forEach.call(kids, visit);
+        if (lines.length > 1 && !lines[lines.length - 1].textContent.trim()) lines.pop();
+        codeEl.classList.add('sj-code');
+        while (codeEl.firstChild) codeEl.removeChild(codeEl.firstChild);
+        var frag = document.createDocumentFragment();
+        lines.forEach(function (l) { frag.appendChild(l); });
+        codeEl.appendChild(frag);
+      }
+
       article.innerHTML = md ? md.render(data.content || '') : '<pre style="white-space:pre-wrap">' + esc(data.content || '') + '</pre>';
+      // 长代码自动折叠：超过 14 行先收起
+      Array.prototype.forEach.call(article.querySelectorAll('pre'), function (pre) {
+        var codeEl = pre.querySelector('code') || pre;
+        var raw = String(codeEl.textContent || '').replace(/\n+$/, '');
+        var lines = raw.length ? raw.split('\n') : [''];
+        numberCodeLines(codeEl);
+        if (lines.length <= 14) return;
+        pre.classList.add('sj-fold', 'sj-has-fold');
+        var more = document.createElement('div');
+        more.className = 'fold-more';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fold-btn';
+        btn.innerHTML = '<span>展开全部 · 共 ' + lines.length + ' 行</span>'
+          + '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" '
+          + 'stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+        more.appendChild(btn);
+        if (pre.parentNode) pre.parentNode.insertBefore(more, pre.nextSibling);
+        var open = false;
+        btn.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          open = !open;
+          pre.classList.toggle('sj-fold', !open);
+          btn.classList.toggle('open', open);
+          btn.querySelector('span').textContent = open ? '收起代码' : '展开全部 · 共 ' + lines.length + ' 行';
+        });
+      });
+
       // 正文开头如果有和标题一样的一级标题，去掉，避免标题重复两遍
       var firstH1 = article.querySelector('h1');
       if (firstH1 && firstH1.textContent.trim() === String(title).trim()) firstH1.remove();
@@ -206,6 +304,8 @@
         wrap.classList.add('no-toc');
       }
 
+      var authorEl = document.getElementById('foot-author');
+      if (authorEl) authorEl.textContent = String(data.author || '').trim() || '拾光随手记';
       document.getElementById('foot-date').textContent = data.updatedAt
         ? fmtTime(data.updatedAt, false) : '';
 

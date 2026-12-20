@@ -68,7 +68,7 @@ function writeJSON(file, data) {
 }
 
 let dataDir = DATA_DIR;
-let notesFile, notesDir, notesTrashDir, usersFile, secretFile, configFile, uploadsDir;
+let notesFile, notesDir, notesTrashDir, usersFile, secretFile, configFile, uploadsDir, foldersFile, accountsDir;
 
 function setPaths(dir) {
   dataDir = dir;
@@ -78,7 +78,77 @@ function setPaths(dir) {
   usersFile = path.join(dir, 'users.json');
   secretFile = path.join(dir, 'secret.key');
   configFile = path.join(dir, 'config.json');
+  foldersFile = path.join(dir, 'folders.json');           // 老版本的文件夹快照（迁移后只读）
+  accountsDir = path.join(dir, 'users');                  // 按账号存放：users/<用户名>.json
   uploadsDir = path.join(dir, 'uploads');
+}
+
+/* 账号名 → 文件名（只留安全字符，避免路径穿越） */
+function accountFile(username) {
+  const safe = String(username).replace(/[^A-Za-z0-9_.-]/g, '_') || 'default';
+  return path.join(accountsDir, safe + '.json');
+}
+
+/* 读所有账号文件；一个都没有就返回 null（说明还是老结构，下面走迁移） */
+function readAccounts() {
+  let names = [];
+  try { names = fs.readdirSync(accountsDir).filter((n) => /\.json$/i.test(n)); } catch (e) { return null; }
+  if (!names.length) return null;
+  const notes = [];
+  const folders = [];
+  for (const n of names) {
+    const file = path.join(accountsDir, n);
+    let one = readJSON(file, null);
+    if (!one || !Array.isArray(one.notes)) {
+      const bak = readJSON(file + '.bak', null);
+      if (bak && Array.isArray(bak.notes)) {
+        one = bak;
+        console.warn('[随手记] ' + n + ' 读不出来，已用 ' + n + '.bak 恢复');
+      }
+    }
+    if (!one || !Array.isArray(one.notes)) { console.warn('[随手记] 跳过读不出来的账号文件：' + n); continue; }
+    const owner = String(one.username || n.replace(/\.json$/i, ''));
+    one.notes.forEach((x) => { if (x && x.id) { x.owner = x.owner || owner; notes.push(x); } });
+    (Array.isArray(one.folders) ? one.folders : []).forEach((f) => { if (f && f.id) { f.owner = f.owner || owner; folders.push(f); } });
+  }
+  return { notes, folders };
+}
+
+/* 把内存里的数据按 owner 拆成 users/<用户名>.json（写前留一份 .bak） */
+function persistAccounts() {
+  db.folders = db.folders || [];
+  try { fs.mkdirSync(accountsDir, { recursive: true }); } catch (e) {
+    console.warn('[随手记] 建不了 ' + accountsDir + '（' + e.code + '）'); return;
+  }
+  const names = Object.keys(users);
+  const fallback = names[0] || DEFAULT_USER;
+  const bucket = {};
+  const slot = (name) => {
+    const key = String(name || fallback);
+    if (!bucket[key]) bucket[key] = { notes: [], folders: [] };
+    return bucket[key];
+  };
+  db.notes.forEach((n) => {
+    const owner = users[n.owner] ? n.owner : (n.owner || fallback);
+    n.owner = owner;
+    slot(owner).notes.push(n);
+  });
+  db.folders.forEach((f) => {
+    const owner = users[f.owner] ? f.owner : (f.owner || fallback);
+    f.owner = owner;
+    slot(owner).folders.push(f);
+  });
+  Object.keys(bucket).forEach((name) => {
+    const file = accountFile(name);
+    try {
+      if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
+    } catch (e) {}
+    try {
+      writeJSON(file, { username: name, notes: bucket[name].notes, folders: bucket[name].folders, updatedAt: Date.now() });
+    } catch (e) {
+      console.warn('[随手记] 写账号文件失败 ' + file + '：' + e.message);
+    }
+  });
 }
 
 /* 笔记 id → 单条笔记文件名（只留安全字符，避免路径穿越） */
@@ -104,7 +174,7 @@ function readNotesFromDir() {
 }
 
 let users = {};
-let db = { notes: [] };
+let db = { notes: [], folders: [] };
 let config = {};
 let secret = '';
 let startedAt = Date.now();
@@ -155,10 +225,19 @@ function loadAll() {
   const u = readJSON(usersFile, null);
   users = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
 
-  // 1) 首选：一条笔记一个 json 文件（notes/ 目录）
-  const fromDir = readNotesFromDir();
-  if (fromDir.length) {
-    db = { notes: fromDir };
+  // 0) 首选：按账号分开的 users/<用户名>.json
+  const acc = readAccounts();
+  if (acc) {
+    db = { notes: acc.notes, folders: acc.folders };
+    console.log('[随手记] 已按账号载入：' + Object.keys(users).map((n) => n + '.json').join('、'));
+  }
+
+  // 1) 老结构兜底：一条笔记一个 json 文件（notes/ 目录）
+  const fromDir = acc ? [] : readNotesFromDir();
+  if (acc) {
+    /* 已经有账号文件，跳过老结构 */
+  } else if (fromDir.length) {
+    db = { notes: fromDir, folders: [] };
   } else {
     // 2) 退回单文件 notes.json，读坏了再用 .bak
     let raw = readJSON(notesFile, null);
@@ -174,9 +253,18 @@ function loadAll() {
     if (db.notes.length) {
       try {
         persistNotes();
-        console.log('[随手记] 已把 ' + db.notes.length + ' 条笔记迁移为单条 json 文件（' + notesDir + '）');
+        console.log('[随手记] 已把 ' + db.notes.length + ' 条笔记迁移为按账号存储（' + accountsDir + '/<账号>.json）');
       } catch (e) { console.warn('[随手记] 迁移单条 json 失败：' + e.message); }
     }
+  }
+
+  // 文件夹分类：账号文件里带了就不再看 folders.json；老版本塞在 notes.json 里的也认
+  const fd = acc ? null : readJSON(foldersFile, null);
+  const fromFile = fd && Array.isArray(fd.folders) ? fd.folders : null;
+  const fromDb = Array.isArray(db.folders) ? db.folders : [];
+  db.folders = (fromFile || fromDb).filter((f) => f && f.id && f.name);
+  if (!fromFile && db.folders.length && !acc) {
+    try { writeJSON(foldersFile, { folders: db.folders }); } catch (e) {}
   }
 
   const c = readJSON(configFile, null);
@@ -187,6 +275,7 @@ function loadAll() {
   // 单用户部署：历史上 owner 丢了、或者换了账号名的笔记，统一归到唯一账号，
   // 否则「数据明明还在，列表却是空的」
   adoptOrphanNotes();
+  collapseToSingleUser();
 
   console.log('[随手记] 数据目录 ' + dataDir + ' · 载入 ' + db.notes.length + ' 条笔记 · 账号 '
     + (Object.keys(users).join(',') || '(还没初始化)'));
@@ -230,13 +319,13 @@ function adoptOrphanNotes() {
 }
 
 function persistNotes() {
-  // 1) 单文件快照（兼容老版本 / 方便整体拷走），写前留一份上一版
-  try {
-    if (fs.existsSync(notesFile)) fs.copyFileSync(notesFile, notesFile + '.bak');
-  } catch (e) { console.warn('[随手记] 备份 notes.json 失败：' + e.message); }
-  writeJSON(notesFile, db);
+  // 数据源：每个账号一个 users/<用户名>.json（各自独立，互不影响）
+  persistAccounts();
+  return;
+}
 
-  // 2) 一条笔记一个 json 文件：真正的数据源，坏一条不影响其它
+/* 老结构的写法（一条笔记一个文件），只留作迁移/排错参考，不再调用 */
+function persistNotesLegacy() {
   try {
     fs.mkdirSync(notesDir, { recursive: true });
   } catch (e) {
@@ -266,6 +355,30 @@ function persistNotes() {
     } catch (e) {
       console.warn('[随手记] 挪走旧笔记文件失败 ' + n + '：' + e.message);
     }
+  }
+}
+
+// 管理员：显式 role=admin；老实例里最早的账号自动视为管理员
+/* 单用户模式下的账号名：老实例里有多个账号时取第一个，其余笔记在启动时并过来 */
+function primaryUser() {
+  if (SINGLE_USER && users[SINGLE_USER]) return SINGLE_USER;
+  const names = Object.keys(users);
+  return names[0] || '';
+}
+
+/* 多账号 → 单用户：把别人名下的笔记/文件夹都并到主账号，账号文件留在磁盘上不删 */
+function collapseToSingleUser() {
+  const keep = primaryUser();
+  if (!keep) return;
+  const names = Object.keys(users);
+  if (names.length <= 1) return;
+  let moved = 0;
+  db.notes.forEach((n) => { if (n.owner !== keep) { n.owner = keep; moved++; } });
+  db.folders.forEach((f) => { if (f.owner !== keep) f.owner = keep; });
+  if (moved) {
+    persistNotes();
+    console.log('[随手记] 已切换为单用户：把 ' + moved + ' 条笔记并到账号 ' + keep
+      + '（其余账号文件保留在 ' + accountsDir + '，没有删除）');
   }
 }
 
@@ -442,6 +555,7 @@ function publicNote(n) {
     createdAt: n.createdAt,
     updatedAt: n.updatedAt,
     shareId: n.shareId || '',
+    folderId: n.folderId || '',
   };
 }
 
@@ -470,6 +584,27 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/' || pathname === '/index.html') {
     return serveFile(res, req, path.join(APP_DIR, '..', 'client', 'index.html'),
       'text/html; charset=utf-8', '程序页面不存在，直接注入 /notepad.js 也可以');
+  }
+
+  // 手机 app 入口：先填服务器地址 + 密码，再载入完整的随手记
+  if (pathname === '/m' || pathname === '/m/' || pathname === '/app' || pathname === '/app/') {
+    return serveFile(res, req, path.join(APP_DIR, '..', 'client', 'app.html'),
+      'text/html; charset=utf-8', '手机入口页不存在，直接打开 / 也能用');
+  }
+
+  // 主屏图标用的 manifest（名字跟后台称呼走）
+  if (pathname === '/manifest.webmanifest') {
+    const name = (config && config.displayName) ? config.displayName + ' · 拾光随手记' : '拾光随手记';
+    const body = JSON.stringify({
+      name, short_name: '随手记', start_url: '/m', scope: '/',
+      display: 'standalone', background_color: '#0b1020', theme_color: '#0b1020',
+      icons: [
+        { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+      ]
+    });
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(body);
+    return;
   }
 
   // 联调页：模拟 Sun-Panel 的背景，验证注入脚本（带悬浮按钮的形态）
@@ -550,6 +685,8 @@ const server = http.createServer(async (req, res) => {
       appDir: APP_DIR,
       version: VERSION,
       users: Object.keys(users).length,
+      userNames: Object.keys(users),
+      multiUser: false,
     });
   }
 
@@ -562,7 +699,7 @@ const server = http.createServer(async (req, res) => {
     if (body.password !== body.confirm) return send(res, req, 400, { error: '两次输入的密码不一致' });
 
     const username = String(body.username || DEFAULT_USER).trim() || DEFAULT_USER;
-    users[username] = newUser(body.password);
+    users[username] = { ...newUser(body.password), role: 'admin' };
     writeJSON(usersFile, users);
     config.initialized = true;
     config.setupAt = Date.now();
@@ -592,13 +729,7 @@ const server = http.createServer(async (req, res) => {
     let body;
     try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
     const password = String(body.password || '');
-    let username = String(body.username || '').trim();
-    if (!username) {
-      const names = Object.keys(users);
-      if (SINGLE_USER && users[SINGLE_USER]) username = SINGLE_USER;
-      else if (names.length === 1) username = names[0];
-      else return send(res, req, 400, { error: '这个服务配了多个账号，请同时提供用户名' });
-    }
+    const username = primaryUser();          // 单用户：账号名由服务端自己定，前端不用填
     const u = users[username];
     if (!u || !password) return send(res, req, 401, { error: '密码不对' });
     if (!checkPassword(u, password)) return send(res, req, 401, { error: '密码不对' });
@@ -620,10 +751,12 @@ const server = http.createServer(async (req, res) => {
   if (pubShareEarly && method === 'GET') {
     const note = db.notes.find((n) => n.shareId && n.shareId === pubShareEarly[1]);
     if (!note) return send(res, req, 404, { error: '这个分享链接已失效' });
+    const owner = users[primaryUser()] || {};
     return send(res, req, 200, {
       title: note.title || '未命名笔记',
       content: note.content || '',
       updatedAt: note.updatedAt,
+      author: String(owner.displayName || '').trim(),
     });
   }
 
@@ -650,6 +783,8 @@ const server = http.createServer(async (req, res) => {
       currentUser: auth.u,
       displayName: users[auth.u].displayName || '',
       users: Object.keys(users),
+      role: 'admin',
+      isAdmin: true,
       notes: {
         total: db.notes.length,
         mine: db.notes.filter((n) => n.owner === auth.u).length,
@@ -711,15 +846,18 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/notes' && method === 'GET') {
     let dirty = 0;
+    const wantAll = false;                       // 单用户：列表就是自己的全部笔记
+    void wantAll;
     const notes = db.notes
       .filter((n) => {
+        if (wantAll) return true;                    // 管理员看全部，用来分配
         if (!visibleTo(n, auth.u)) return false;
         // 顺手认领没归属的老笔记，避免"看得见文件、看不见列表"
         if (n.owner !== auth.u) { n.owner = auth.u; dirty++; }
         return true;
       })
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(publicNote);
+      .map((n) => Object.assign(publicNote(n), wantAll ? { owner: n.owner || '' } : {}));
     if (dirty) persistNotes();
     if (!notes.length && db.notes.length) {
       const owners = {};
@@ -728,6 +866,62 @@ const server = http.createServer(async (req, res) => {
         + '；归属分布：' + JSON.stringify(owners));
     }
     return send(res, req, 200, { notes });
+  }
+
+  /* ---- 文件夹分类 ---- */
+
+  if (pathname === '/api/folders' && method === 'GET') {
+    const folders = (db.folders || [])
+      .filter((f) => visibleTo(f, auth.u))
+      .sort((a, b) => (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0))
+      .map((f) => ({ id: f.id, name: f.name, order: f.order || 0 }));
+    return send(res, req, 200, { folders });
+  }
+
+  if (pathname === '/api/folders' && method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
+    const name = String(body.name || '').trim().slice(0, 60);
+    if (!name) return send(res, req, 400, { error: '文件夹名不能为空' });
+    if ((db.folders || []).some((f) => visibleTo(f, auth.u) && f.name === name)) {
+      return send(res, req, 409, { error: '已经有同名文件夹了' });
+    }
+    const folder = { id: 'f_' + crypto.randomBytes(9).toString('hex'), name, owner: auth.u, order: Date.now(), createdAt: Date.now() };
+    db.folders.push(folder);
+    persistNotes();
+    return send(res, req, 201, { folder: { id: folder.id, name: folder.name, order: folder.order } });
+  }
+
+  const folderMatch = pathname.match(/^\/api\/folders\/([\w-]+)$/);
+  if (folderMatch) {
+    const fid = folderMatch[1];
+    const folder = (db.folders || []).find((f) => f.id === fid && visibleTo(f, auth.u));
+    if (!folder) return send(res, req, 404, { error: '文件夹不存在' });
+
+    if (method === 'PUT') {
+      let body;
+      try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
+      if (typeof body.name === 'string') {
+        const name = body.name.trim().slice(0, 60);
+        if (!name) return send(res, req, 400, { error: '文件夹名不能为空' });
+        if ((db.folders || []).some((f) => f !== folder && visibleTo(f, auth.u) && f.name === name)) {
+          return send(res, req, 409, { error: '已经有同名文件夹了' });
+        }
+        folder.name = name;
+      }
+      if (typeof body.order === 'number') folder.order = body.order;
+      persistNotes();
+      return send(res, req, 200, { folder: { id: folder.id, name: folder.name, order: folder.order || 0 } });
+    }
+
+    if (method === 'DELETE') {
+      // 删文件夹不删笔记：里面的笔记退回「未分类」，数据一条不少
+      let moved = 0;
+      (db.notes || []).forEach((n) => { if (n.folderId === fid) { delete n.folderId; moved++; } });
+      db.folders = (db.folders || []).filter((f) => f.id !== fid);
+      persistNotes();
+      return send(res, req, 200, { ok: true, id: fid, moved });
+    }
   }
 
   if (pathname === '/api/notes' && method === 'POST') {
@@ -742,6 +936,7 @@ const server = http.createServer(async (req, res) => {
       createdAt: now,
       updatedAt: now,
     };
+    if (body.folderId && db.folders.some((f) => f.id === body.folderId && visibleTo(f, auth.u))) note.folderId = body.folderId;
     db.notes.push(note);
     persistNotes();
     return send(res, req, 201, { note: publicNote(note) });
@@ -760,6 +955,10 @@ const server = http.createServer(async (req, res) => {
       try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
       if (typeof body.title === 'string') note.title = body.title.slice(0, 200);
       if (typeof body.content === 'string') note.content = body.content;
+      if (typeof body.folderId === 'string') {
+        if (!body.folderId) delete note.folderId;
+        else if (db.folders.some((f) => f.id === body.folderId && visibleTo(f, auth.u))) note.folderId = body.folderId;
+      }
       note.updatedAt = Date.now();
       persistNotes();
       return send(res, req, 200, { note: publicNote(note) });
