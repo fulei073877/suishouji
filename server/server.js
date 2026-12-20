@@ -599,6 +599,8 @@ const server = http.createServer(async (req, res) => {
       name, short_name: '随手记', start_url: '/m', scope: '/',
       display: 'standalone', background_color: '#0b1020', theme_color: '#0b1020',
       icons: [
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
         { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
       ]
     });
@@ -625,6 +627,21 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-cache',
+        ...corsHeaders(req),
+      });
+      res.end(buf);
+    });
+    return;
+  }
+
+  // 站点图标 PNG（主屏图标 / 苹果 touch 图标）
+  if (pathname === '/icon-192.png' || pathname === '/icon-512.png' || pathname === '/apple-touch-icon.png') {
+    const pngFile = path.join(APP_DIR, '..', 'client', pathname.slice(1));
+    fs.readFile(pngFile, (err, buf) => {
+      if (err) return send(res, req, 404, { error: '图标不存在' });
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=86400',
         ...corsHeaders(req),
       });
       res.end(buf);
