@@ -58,11 +58,13 @@
     }
   })();
 
-  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order', fold: 'sj_note_folders' };
+  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order', fold: 'sj_note_folders', folders: 'sj_note_folder_list' };
   var dragState = { id: null, fid: null, justDragged: false };
   var state = {
     notes: [],
     folders: [],
+    foldersReady: false,     // 服务器上的文件夹是否已经拿到过
+    folderReq: null,
     currentId: null,
     token: LSX.getItem(LS.token) || '',
     user: LSX.getItem(LS.user) || '',
@@ -78,6 +80,8 @@
     setup: null,
     settings: null
   };
+  // 先把上次的文件夹列表铺出来，弱网/首屏也不会空白；随后再从服务器刷新
+  state.folders = state.token ? readFolderCache() : [];
   var saveTimer = null;
 
   /* ================= 小工具 ================= */
@@ -356,6 +360,18 @@
     'background:var(--sj-surface,rgba(16,22,45,.045));color:var(--sj-text,#182033);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
     '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
     '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
+    '.sj-pick-list{display:flex;flex-direction:column;gap:4px;max-height:min(46vh,300px);overflow:auto;margin:2px 0 4px;}',
+    '.sj-pick-list button{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid transparent;border-radius:10px;',
+    'background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.2;}',
+    '.sj-pick-list button:hover{border-color:var(--sj-border-2);}',
+    '.sj-pick-list button.sj-on{border-color:var(--sj-accent);background:rgba(124,156,255,.16);}',
+    '.sj-pick-list .sj-pick-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-pick-list .sj-pick-count{flex:0 0 auto;font-size:11px;color:var(--sj-text-3);}',
+    '.sj-foot-folder{display:inline-flex;align-items:center;gap:5px;max-width:150px;padding:2px 9px;border:0;border-radius:999px;',
+    'background:var(--sj-surface-2);color:var(--sj-text-2);font-size:11.5px;font-family:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;}',
+    '.sj-foot-folder:hover{color:var(--sj-text);}',
+    '.sj-foot-folder i{flex:0 0 auto;display:inline-flex;}',
+    '.sj-foot-folder span{overflow:hidden;text-overflow:ellipsis;}',
     '.sj-dlg-acts .sj-btn{min-width:66px;justify-content:center;}',
     '.sj-modal.sj-open{display:flex;}',
     '.sj-modal-box{width:min(340px,90vw);background:var(--sj-bg-solid);color:var(--sj-text);border:1px solid var(--sj-border);',
@@ -631,6 +647,7 @@
       '      <footer class="sj-foot">',
       '        <span><span class="sj-dot" id="sj-state-dot"></span><span id="sj-state-text">就绪</span></span>',
       '        <span class="sj-spacer"></span>',
+      '        <button class="sj-foot-folder" id="sj-note-folder" type="button" title="这篇归在哪个文件夹"><i>' + icon('folder', 12) + '</i><span>未分类</span></button>',
       '        <span id="sj-count">0 字</span>',
       '      </footer>',
       '    </div>',
@@ -728,6 +745,7 @@
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     return fetch(CFG.apiBase.replace(/\/$/, '') + path, {
       method: opts.method || 'GET',
+      cache: 'no-store',      // 手机 WebView 会缓存 GET，新建的文件夹就看不到
       headers: headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal
@@ -899,6 +917,67 @@
     return sjDialog(o).then(function (v) { return v === true; });
   }
 
+  /** 选文件夹：'' = 未分类，null = 取消。用于新建时归档 / 给现有笔记换文件夹 */
+  function sjPickFolder(opts) {
+    var o = opts || {};
+    return new Promise(function (resolve) {
+      var mask = document.createElement('div');
+      mask.className = 'sj-dlg';
+      var box = document.createElement('div');
+      box.className = 'sj-dlg-box';
+      if (o.title) {
+        var h = document.createElement('h4');
+        h.textContent = o.title;
+        box.appendChild(h);
+      }
+      var list = document.createElement('div');
+      list.className = 'sj-pick-list';
+      var items = [{ id: '', name: '未分类', count: state.notes.filter(function (n) { return !n.folderId || !folderName(n.folderId); }).length }];
+      state.folders.forEach(function (f) {
+        items.push({ id: f.id, name: f.name, count: state.notes.filter(function (n) { return n.folderId === f.id; }).length });
+      });
+      items.forEach(function (it) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = icon('folder', 14) + '<span class="sj-pick-name"></span><span class="sj-pick-count"></span>';
+        b.querySelector('.sj-pick-name').textContent = it.name;
+        b.querySelector('.sj-pick-count').textContent = it.count ? it.count + ' 篇' : '';
+        if ((it.id || '') === (o.current || '')) b.classList.add('sj-on');
+        b.addEventListener('click', function () { close(it.id); });
+        list.appendChild(b);
+      });
+      box.appendChild(list);
+
+      var acts = document.createElement('div');
+      acts.className = 'sj-dlg-acts';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'sj-btn';
+      cancel.textContent = '取消';
+      cancel.addEventListener('click', function () { close(null); });
+      acts.appendChild(cancel);
+      box.appendChild(acts);
+      mask.appendChild(box);
+
+      var host = document.getElementById('sj-note-root') || document.body;
+      host.appendChild(mask);
+
+      var closed = false;
+      function close(val) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+        resolve(val);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(null); }
+      }
+      document.addEventListener('keydown', onKey, true);
+      mask.addEventListener('click', function (e) { if (e.target === mask) close(null); });
+    });
+  }
+
   // 复制到剪贴板：优先 async API，被浏览器限制时退回 execCommand
   function copyText(text, okMsg) {
     function done() { toast(okMsg || '已复制'); }
@@ -961,12 +1040,29 @@
     var f = state.folders.filter(function (x) { return x.id === fid; })[0];
     return f ? f.name : '';
   }
+  /** 上次拿到的文件夹列表（缓存一份，弱网或刚打开时先显示，不至于空白） */
+  function readFolderCache() {
+    try {
+      var a = JSON.parse(LSX.getItem(LS.folders) || '[]');
+      return Array.isArray(a) ? a.filter(function (f) { return f && f.id; }) : [];
+    } catch (e) { return []; }
+  }
+  function writeFolderCache(list) {
+    try { LSX.setItem(LS.folders, JSON.stringify(list || [])); } catch (e) {}
+  }
   function loadFolders() {
     if (!state.token) { state.folders = []; return Promise.resolve([]); }
-    return api('/folders').then(function (d) {
+    if (state.folderReq) return state.folderReq;
+    state.folderReq = api('/folders').then(function (d) {
       state.folders = d.folders || [];
+      state.foldersReady = true;
+      writeFolderCache(state.folders);
       return state.folders;
-    }).catch(function () { return state.folders; });
+    }).catch(function () { return state.folders; }).then(function (list) {
+      state.folderReq = null;
+      return list;
+    });
+    return state.folderReq;
   }
   /** 文件夹拖动后按新顺序写回服务端（order 越小越靠前） */
   function persistFolderOrder() {
@@ -994,6 +1090,7 @@
       if (!name) return toast('文件夹名字不能为空');
       api('/folders', { method: 'POST', body: { name: name } }).then(function (d) {
         state.folders.push(d.folder);
+        writeFolderCache(state.folders);
         renderList();
         toast('已新建文件夹「' + d.folder.name + '」');
       }).catch(function (e) { toast(e.message || '新建失败'); });
@@ -1012,6 +1109,7 @@
       if (!name) return toast('文件夹名字不能为空');
       api('/folders/' + fid, { method: 'PUT', body: { name: name } }).then(function (d) {
         state.folders = state.folders.map(function (f) { return f.id === fid ? d.folder : f; });
+        writeFolderCache(state.folders);
         renderList();
         toast('已改名');
       }).catch(function (e) { toast(e.message || '改名失败'); });
@@ -1028,6 +1126,7 @@
       if (!ok) return;
       api('/folders/' + fid, { method: 'DELETE' }).then(function () {
         state.folders = state.folders.filter(function (f) { return f.id !== fid; });
+        writeFolderCache(state.folders);
         state.notes.forEach(function (n) { if (n.folderId === fid) delete n.folderId; });
         renderList();
         toast('文件夹已删除，笔记已退回未分类');
@@ -1135,6 +1234,7 @@
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
+    paintFolderPill();
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
       if (!q) return true;
@@ -1197,6 +1297,7 @@
     var next = fids.map(function (id) { return byFid[id]; }).filter(Boolean);
     if (next.length !== state.folders.length) return;
     state.folders = next;
+    writeFolderCache(state.folders);
     renderList();
     persistFolderOrder();
   }
@@ -1211,12 +1312,26 @@
     renderList();
   }
 
+  /** 页脚那颗「所属文件夹」小胶囊：跟着当前笔记走 */
+  function paintFolderPill() {
+    var btn = $('#sj-note-folder');
+    if (!btn) return;
+    var n = currentNote();
+    if (!n) { btn.style.display = 'none'; return; }
+    var fname = n.folderId ? (folderName(n.folderId) || '未分类') : '未分类';
+    btn.style.display = '';
+    var label = btn.querySelector('span');
+    if (label) label.textContent = fname;
+    btn.title = '所属文件夹：' + fname + '（点击更换）';
+  }
+
   function paintEditor() {
     var n = currentNote();
     var text = n ? (n.content || '') : '';
     els['sj-note-title'].value = n ? n.title : '';
     els['sj-note-input'].value = text;
     els['sj-count'].textContent = text.length + ' 字';
+    paintFolderPill();
     // 有内容的笔记（= 已经保存过的文档）默认看预览；空白新笔记直接进编辑
     setMode(text.trim() ? 'preview' : 'edit');
     paintShareState(n);
@@ -1683,8 +1798,9 @@
 
   function loadNotes() {
     if (!state.token) { state.notes = readLocalNotes(); renderList(); return Promise.resolve(); }
-    loadFolders();
-    return api('/notes').then(function (data) {
+    // 文件夹要先等回来再渲染，否则列表会在文件夹还没到手时先画一遍，
+    // 画完没人再重绘，看起来就是「打开不显示文件夹，点一下别的笔记才出来」
+    return loadFolders().then(function () { return api('/notes'); }).then(function (data) {
       var serverNotes = data.notes || [];
       var localNotes = readLocalNotes();
       // 服务器空了、但本机还留着上次同步的副本 → 问一下要不要恢复（防止更新/重启后笔记像“消失”）
@@ -1752,7 +1868,11 @@
     b.classList.toggle('sj-mv', mob);
     b.classList.toggle('sj-mv-list', mob && state.view === 'list');
     b.classList.toggle('sj-mv-detail', mob && state.view === 'detail');
-    if (mob && state.view === 'list') b.classList.remove('sj-side-open');
+    if (mob && state.view === 'list') {
+      b.classList.remove('sj-side-open');
+      // 手机端回到列表：文件夹没到手就再拉一次，拿到后重绘（避免「列表里没有文件夹」）
+      if (state.token && !state.foldersReady) loadFolders().then(renderList);
+    }
     // 桌面「收起列表」的偏好在手机上不生效，否则列表页会没有列表
     var panel = els['sj-note-panel'];
     if (panel) {
@@ -1779,16 +1899,19 @@
     }
   }
 
-  function newNote() {
+  function newNote(fid) {
+    var target = fid || '';
     var empty = state.notes.filter(function (n) {
       return !n.content && !n.title && String(n.id).indexOf('local_') === 0;
     })[0];
     if (empty) {
+      if (target) empty.folderId = target; else delete empty.folderId;
       selectNote(empty.id);
       els['sj-note-title'].focus();
       return;
     }
     var note = { id: 'local_' + Date.now(), title: '', content: '', createdAt: Date.now(), updatedAt: Date.now(), local: true };
+    if (target) note.folderId = target;
     state.notes.unshift(note);
     selectNote(note.id);
     els['sj-note-title'].focus();
@@ -2159,7 +2282,9 @@
     });
     updateStatus('正在同步…');
     return Promise.all(locals.map(function (n) {
-      return api('/notes', { method: 'POST', body: { title: n.title || '未命名笔记', content: n.content } })
+      var body = { title: n.title || '未命名笔记', content: n.content };
+      if (n.folderId) body.folderId = n.folderId;
+      return api('/notes', { method: 'POST', body: body })
         .catch(function () { return null; });
     })).then(function () {
       return loadNotes();
@@ -2438,7 +2563,15 @@
     if (els['sj-note-fab']) els['sj-note-fab'].addEventListener('click', openPanel);
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
-    $('#sj-new-btn').addEventListener('click', newNote);
+    $('#sj-new-btn').addEventListener('click', function () {
+      // 有文件夹就让人挑一个再建；没文件夹（未登录 / 还没建过）直接建，不挡路
+      if (!state.folders.length) return newNote();
+      sjPickFolder({ title: '新建到哪个文件夹', current: state.lastNewFid || '' }).then(function (fid) {
+        if (fid === null) return;
+        state.lastNewFid = fid;
+        newNote(fid);
+      });
+    });
 
     els['sj-search'].addEventListener('input', function (e) {
       state.query = e.target.value;
@@ -2747,6 +2880,16 @@
 
     $('#sj-save-btn').addEventListener('click', function () { save({ manual: true }); });
     $('#sj-del-btn').addEventListener('click', removeCurrent);
+    var folderPill = $('#sj-note-folder');
+    if (folderPill) folderPill.addEventListener('click', function () {
+      var n = currentNote();
+      if (!n) return;
+      if (!state.folders.length) return toast('还没有文件夹，先点「新建文件夹」');
+      sjPickFolder({ title: '移到哪个文件夹', current: n.folderId || '' }).then(function (fid) {
+        if (fid === null) return;
+        moveNoteToFolder(n.id, fid);
+      });
+    });
     if ($('#sj-share-btn')) $('#sj-share-btn').addEventListener('click', openShare);
     if ($('#sj-share-copy')) $('#sj-share-copy').addEventListener('click', copyShare);
     if ($('#sj-share-stop')) $('#sj-share-stop').addEventListener('click', stopShare);
