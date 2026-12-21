@@ -66,8 +66,9 @@
   .article p{margin:.7em 0}
   .article ul,.article ol{padding-left:1.4em;margin:.7em 0}
   .article li{margin:.25em 0}
-  .article blockquote{position:relative;margin:1em 0;padding:0 0 0 14px;color:var(--sub)}
-  .article blockquote::before{content:"";position:absolute;left:0;top:.32em;bottom:.32em;width:3px;
+  .article blockquote{position:relative;margin:1em 0;padding:8px 14px 8px 16px;border-radius:0 10px 10px 0;
+    color:var(--sub);background:rgba(76,141,255,.07)}
+  .article blockquote::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;
     border-radius:2px;background:var(--link)}
   /* 引用块按内容上色，跟笔记里一致 */
   .article blockquote.sj-q-tip::before{background:#4c8dff}
@@ -76,6 +77,12 @@
   .article blockquote.sj-q-ok::before{background:#22c55e}
   .article blockquote.sj-q-err::before{background:#ef4444}
   .article blockquote.sj-q-cite::before{background:#14b8a6}
+  .article blockquote.sj-q-tip{background:rgba(76,141,255,.08)}
+  .article blockquote.sj-q-func{background:rgba(168,85,247,.08)}
+  .article blockquote.sj-q-warn{background:rgba(245,165,36,.11)}
+  .article blockquote.sj-q-ok{background:rgba(34,197,94,.08)}
+  .article blockquote.sj-q-err{background:rgba(239,68,68,.08)}
+  .article blockquote.sj-q-cite{background:rgba(20,184,166,.08)}
   .article blockquote>:first-child{margin-top:0}
   .article blockquote>:last-child{margin-bottom:0}
   .article blockquote p{margin:.35em 0}
