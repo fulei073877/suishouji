@@ -891,7 +891,7 @@ const server = http.createServer(async (req, res) => {
     const folders = (db.folders || [])
       .filter((f) => visibleTo(f, auth.u))
       .sort((a, b) => (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0))
-      .map((f) => ({ id: f.id, name: f.name, order: f.order || 0 }));
+      .map((f) => ({ id: f.id, name: f.name, order: f.order || 0, parentId: f.parentId || '' }));
     return send(res, req, 200, { folders });
   }
 
@@ -900,13 +900,18 @@ const server = http.createServer(async (req, res) => {
     try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
     const name = String(body.name || '').trim().slice(0, 60);
     if (!name) return send(res, req, 400, { error: '文件夹名不能为空' });
-    if ((db.folders || []).some((f) => visibleTo(f, auth.u) && f.name === name)) {
-      return send(res, req, 409, { error: '已经有同名文件夹了' });
+    const parentId = String(body.parentId || '');
+    if (parentId && !(db.folders || []).some((f) => f.id === parentId && visibleTo(f, auth.u))) {
+      return send(res, req, 404, { error: '上级文件夹不存在' });
+    }
+    if ((db.folders || []).some((f) => visibleTo(f, auth.u) && f.name === name && (f.parentId || '') === parentId)) {
+      return send(res, req, 409, { error: '这一层已经有同名文件夹了' });
     }
     const folder = { id: 'f_' + crypto.randomBytes(9).toString('hex'), name, owner: auth.u, order: Date.now(), createdAt: Date.now() };
+    if (parentId) folder.parentId = parentId;
     db.folders.push(folder);
     persistNotes();
-    return send(res, req, 201, { folder: { id: folder.id, name: folder.name, order: folder.order } });
+    return send(res, req, 201, { folder: { id: folder.id, name: folder.name, order: folder.order, parentId: folder.parentId || '' } });
   }
 
   const folderMatch = pathname.match(/^\/api\/folders\/([\w-]+)$/);
@@ -921,23 +926,47 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.name === 'string') {
         const name = body.name.trim().slice(0, 60);
         if (!name) return send(res, req, 400, { error: '文件夹名不能为空' });
-        if ((db.folders || []).some((f) => f !== folder && visibleTo(f, auth.u) && f.name === name)) {
-          return send(res, req, 409, { error: '已经有同名文件夹了' });
+        if ((db.folders || []).some((f) => f !== folder && visibleTo(f, auth.u) && f.name === name && (f.parentId || '') === (folder.parentId || ''))) {
+          return send(res, req, 409, { error: '这一层已经有同名文件夹了' });
         }
         folder.name = name;
       }
+      if (typeof body.parentId === 'string') {
+        const pid = body.parentId;
+        if (pid) {
+          if (pid === folder.id) return send(res, req, 400, { error: '不能挂到自己下面' });
+          const target = (db.folders || []).find((f) => f.id === pid && visibleTo(f, auth.u));
+          if (!target) return send(res, req, 404, { error: '上级文件夹不存在' });
+          // 防环：往上顺着父级走一圈，遇到自己就拒
+          let walk = target, guard = 0;
+          while (walk && guard++ < 50) {
+            if (walk.id === folder.id) return send(res, req, 400, { error: '不能挂到自己的子文件夹里' });
+            walk = walk.parentId ? (db.folders || []).find((f) => f.id === walk.parentId) : null;
+          }
+          folder.parentId = pid;
+        } else {
+          delete folder.parentId;
+        }
+      }
       if (typeof body.order === 'number') folder.order = body.order;
       persistNotes();
-      return send(res, req, 200, { folder: { id: folder.id, name: folder.name, order: folder.order || 0 } });
+      return send(res, req, 200, { folder: { id: folder.id, name: folder.name, order: folder.order || 0, parentId: folder.parentId || '' } });
     }
 
     if (method === 'DELETE') {
-      // 删文件夹不删笔记：里面的笔记退回「未分类」，数据一条不少
-      let moved = 0;
+      // 删文件夹不删笔记：里面的笔记退回「未分类」，子文件夹提到上一级，数据一条不少
+      let moved = 0, promoted = 0;
+      const up = folder.parentId || '';
       (db.notes || []).forEach((n) => { if (n.folderId === fid) { delete n.folderId; moved++; } });
+      (db.folders || []).forEach((f) => {
+        if (f !== folder && f.parentId === fid) {
+          if (up) f.parentId = up; else delete f.parentId;
+          promoted++;
+        }
+      });
       db.folders = (db.folders || []).filter((f) => f.id !== fid);
       persistNotes();
-      return send(res, req, 200, { ok: true, id: fid, moved });
+      return send(res, req, 200, { ok: true, id: fid, moved, promoted });
     }
   }
 

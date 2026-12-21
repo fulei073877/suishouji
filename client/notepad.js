@@ -268,6 +268,9 @@
     '.sj-folder-more{flex:0 0 auto;width:20px;height:20px;line-height:1;border:0;background:none;color:var(--sj-text-3);cursor:pointer;border-radius:5px;font-size:14px;opacity:0;transition:opacity .15s;}',
     '.sj-folder-head:hover .sj-folder-more{opacity:1;}',
     '.sj-folder-more:hover{background:var(--sj-surface-2);color:var(--sj-text);}',
+    // 触屏没有 hover：⋯ 常显，不然手机上没法进「新建子文件夹 / 新建笔记」菜单
+    '@media (hover: none){.sj-folder-more{opacity:.55;}}',
+    '@media (hover: none){.sj-folder-more:active{background:var(--sj-surface-2);color:var(--sj-text);}}',
     '.sj-folder-body{padding-left:10px;}',
     '.sj-folder-body .sj-item{margin-left:2px;}',
     '.sj-folder-empty{font-size:11.5px;color:var(--sj-text-3);padding:6px 8px 8px;}',
@@ -360,6 +363,26 @@
     'background:var(--sj-surface,rgba(16,22,45,.045));color:var(--sj-text,#182033);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
     '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
     '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
+    '.sj-folder-pick{display:flex;flex-direction:column;gap:6px;min-width:0;}',
+    '.sj-fp-title{font-size:11.5px;color:var(--sj-text-3);padding:1px 2px 0;}',
+    'background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
+    'background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.25;}',
+    '.sj-folder-pick{display:flex;flex-direction:column;gap:8px;min-width:0;}',
+    '.sj-fp-select{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--sj-border);border-radius:9px;',
+    'padding:0 6px;background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
+    '.sj-fp-select:focus{border-color:var(--sj-accent);}',
+    '.sj-fp-ok{height:32px;}',
+    '.sj-folder[data-depth="1"]{margin-left:11px;}',
+    '.sj-folder[data-depth="2"]{margin-left:22px;}',
+    '.sj-folder[data-depth="3"]{margin-left:33px;}',
+    '.sj-folder[data-depth="4"]{margin-left:40px;}',
+    '.sj-new-folder-row{display:flex;align-items:center;gap:6px;margin-top:7px;}',
+    '.sj-new-folder-row > span{flex:0 0 auto;font-size:11.5px;color:var(--sj-text-3);}',
+    '.sj-new-folder-row select{flex:1 1 auto;min-width:0;height:28px;padding:0 6px;border:1px solid var(--sj-border);border-radius:8px;',
+    'background:var(--sj-surface-2);color:var(--sj-text);font-size:12px;font-family:inherit;outline:0;}',
+    '.sj-new-folder-row select:focus{border-color:var(--sj-accent);}',
+    '.sj-dlg-box select{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border,rgba(16,22,45,.1));border-radius:10px;',
+    'padding:0 8px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
     '.sj-pick-list{display:flex;flex-direction:column;gap:4px;max-height:min(46vh,300px);overflow:auto;margin:2px 0 4px;}',
     '.sj-pick-list button{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid transparent;border-radius:10px;',
     'background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.2;}',
@@ -601,6 +624,7 @@
       '          <button class="sj-btn sj-primary sj-new" id="sj-new-btn">' + icon('plus', 16) + '新建笔记</button>',
       '          <button class="sj-btn sj-folder-new" id="sj-folder-new" title="新建文件夹，用来给笔记分类">' + icon('folder', 14) + '新建文件夹</button>',
       '        </div>',
+      '        <div class="sj-new-folder-row"><span>新建到</span><select id="sj-new-folder" title="新建的笔记放进哪个文件夹"></select></div>',
       '        <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '      </div>',
       '      <div class="sj-list" id="sj-list"></div>',
@@ -917,64 +941,27 @@
     return sjDialog(o).then(function (v) { return v === true; });
   }
 
-  /** 选文件夹：'' = 未分类，null = 取消。用于新建时归档 / 给现有笔记换文件夹 */
+  /** 选文件夹：'' = 未分类，null = 取消。原生下拉，文件夹再多也只有一个控件高 */
   function sjPickFolder(opts) {
     var o = opts || {};
+    var anchor = o.anchor || $('#sj-new-btn') || els['sj-note-panel'];
+    var cur = o.current || '';
+    var rows = ['<option value="">未分类</option>'];
+    flatFolders().forEach(function (it) {
+      var pad = it.depth ? new Array(it.depth + 1).join('　') + '└ ' : '';
+      rows.push('<option value="' + esc(it.folder.id) + '"' + (it.folder.id === cur ? ' selected' : '') + '>' +
+        esc(pad + it.folder.name) + '</option>');
+    });
+    var html = '<div class="sj-folder-pick">' +
+      (o.title ? '<div class="sj-fp-title">' + esc(o.title) + '</div>' : '') +
+      '<select class="sj-fp-select">' + rows.join('') + '</select>' +
+      '<button type="button" class="sj-btn sj-primary sj-fp-ok" data-fp-ok="1">确定</button>' +
+      '</div>';
+    openPop(html, anchor, 236);
     return new Promise(function (resolve) {
-      var mask = document.createElement('div');
-      mask.className = 'sj-dlg';
-      var box = document.createElement('div');
-      box.className = 'sj-dlg-box';
-      if (o.title) {
-        var h = document.createElement('h4');
-        h.textContent = o.title;
-        box.appendChild(h);
-      }
-      var list = document.createElement('div');
-      list.className = 'sj-pick-list';
-      var items = [{ id: '', name: '未分类', count: state.notes.filter(function (n) { return !n.folderId || !folderName(n.folderId); }).length }];
-      state.folders.forEach(function (f) {
-        items.push({ id: f.id, name: f.name, count: state.notes.filter(function (n) { return n.folderId === f.id; }).length });
-      });
-      items.forEach(function (it) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.innerHTML = icon('folder', 14) + '<span class="sj-pick-name"></span><span class="sj-pick-count"></span>';
-        b.querySelector('.sj-pick-name').textContent = it.name;
-        b.querySelector('.sj-pick-count').textContent = it.count ? it.count + ' 篇' : '';
-        if ((it.id || '') === (o.current || '')) b.classList.add('sj-on');
-        b.addEventListener('click', function () { close(it.id); });
-        list.appendChild(b);
-      });
-      box.appendChild(list);
-
-      var acts = document.createElement('div');
-      acts.className = 'sj-dlg-acts';
-      var cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'sj-btn';
-      cancel.textContent = '取消';
-      cancel.addEventListener('click', function () { close(null); });
-      acts.appendChild(cancel);
-      box.appendChild(acts);
-      mask.appendChild(box);
-
-      var host = document.getElementById('sj-note-root') || document.body;
-      host.appendChild(mask);
-
-      var closed = false;
-      function close(val) {
-        if (closed) return;
-        closed = true;
-        document.removeEventListener('keydown', onKey, true);
-        if (mask.parentNode) mask.parentNode.removeChild(mask);
-        resolve(val);
-      }
-      function onKey(e) {
-        if (e.key === 'Escape') { e.stopPropagation(); close(null); }
-      }
-      document.addEventListener('keydown', onKey, true);
-      mask.addEventListener('click', function (e) { if (e.target === mask) close(null); });
+      state.folderPicker = resolve;
+      var sel = els['sj-pop'].querySelector('.sj-fp-select');
+      if (sel && !isMobile()) { try { sel.focus(); } catch (e) {} }
     });
   }
 
@@ -1040,21 +1027,51 @@
     var f = state.folders.filter(function (x) { return x.id === fid; })[0];
     return f ? f.name : '';
   }
+  function folderById(fid) {
+    return state.folders.filter(function (x) { return x.id === fid; })[0] || null;
+  }
+  /** 目录层级：根文件夹 = 0 */
+  function folderDepth(fid) {
+    var d = 0, f = folderById(fid), guard = 0;
+    while (f && f.parentId && guard++ < 20) { d++; f = folderById(f.parentId); }
+    return d;
+  }
+  /** 按树序铺平（父在前、子紧随），供下拉框与选择器使用 */
+  function flatFolders() {
+    var out = [];
+    (function walk(pid, depth) {
+      if (depth > 6) return;
+      state.folders.forEach(function (f) {
+        if ((f.parentId || '') !== pid) return;
+        out.push({ folder: f, depth: depth });
+        walk(f.id, depth + 1);
+      });
+    })('', 0);
+    return out;
+  }
   /** 上次拿到的文件夹列表（缓存一份，弱网或刚打开时先显示，不至于空白） */
   function readFolderCache() {
     try {
       var a = JSON.parse(LSX.getItem(LS.folders) || '[]');
-      return Array.isArray(a) ? a.filter(function (f) { return f && f.id; }) : [];
+      return Array.isArray(a) ? sortFolders(a.filter(function (f) { return f && f.id; })) : [];
     } catch (e) { return []; }
   }
   function writeFolderCache(list) {
     try { LSX.setItem(LS.folders, JSON.stringify(list || [])); } catch (e) {}
   }
+  /** 统一排序：order 小的在前，同龄按创建时间 —— 服务端已排好，前端再排一次保证缓存/接口一致 */
+  function sortFolders(list) {
+    return (list || []).slice().sort(function (a, b) {
+      var ao = a.order == null ? 0 : a.order, bo = b.order == null ? 0 : b.order;
+      if (ao !== bo) return ao - bo;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+  }
   function loadFolders() {
     if (!state.token) { state.folders = []; return Promise.resolve([]); }
     if (state.folderReq) return state.folderReq;
     state.folderReq = api('/folders').then(function (d) {
-      state.folders = d.folders || [];
+      state.folders = sortFolders(d.folders || []);
       state.foldersReady = true;
       writeFolderCache(state.folders);
       return state.folders;
@@ -1064,23 +1081,33 @@
     });
     return state.folderReq;
   }
-  /** 文件夹拖动后按新顺序写回服务端（order 越小越靠前） */
+  /** 文件夹拖动后按新顺序写回服务端（同一父级内 order 越小越靠前） */
   function persistFolderOrder() {
     if (!state.token) return;
-    var seq = state.folders.map(function (f, i) { return { id: f.id, order: i + 1 }; });
-    state.folders.forEach(function (f, i) { f.order = i + 1; });
-    seq.reduce(function (p, x) {
-      return p.then(function () {
+    var groups = {};
+    state.folders.forEach(function (f) {
+      var p = f.parentId || '';
+      (groups[p] = groups[p] || []).push(f);
+    });
+    var seq = [];
+    Object.keys(groups).forEach(function (p) {
+      groups[p].forEach(function (f, i) { f.order = i + 1; seq.push({ id: f.id, order: f.order }); });
+    });
+    writeFolderCache(state.folders);   // 顺带把本地缓存里的 order 对齐，下次首屏不至于还按旧序
+    seq.reduce(function (pr, x) {
+      return pr.then(function () {
         return api('/folders/' + x.id, { method: 'PUT', body: { order: x.order } })
           .catch(function () {});
       });
     }, Promise.resolve());
   }
 
-  function createFolder() {
+  function createFolder(parentId) {
     if (!state.token) return toast('登录后才能建文件夹');
+    var parent = parentId ? folderById(parentId) : null;
+    if (parent && folderDepth(parent.id) >= 3) return toast('最多 4 层目录，别套太深了');
     sjAsk({
-      title: '新建文件夹',
+      title: parent ? '在「' + parent.name + '」下新建子文件夹' : '新建文件夹',
       placeholder: '比如 工作 / 随笔 / 收藏',
       okText: '创建',
       required: true,
@@ -1088,11 +1115,12 @@
     }).then(function (name) {
       if (name == null) return;
       if (!name) return toast('文件夹名字不能为空');
-      api('/folders', { method: 'POST', body: { name: name } }).then(function (d) {
+      api('/folders', { method: 'POST', body: { name: name, parentId: parentId || '' } }).then(function (d) {
         state.folders.push(d.folder);
         writeFolderCache(state.folders);
+        if (parentId && isCollapsed(parentId)) toggleFold(parentId);
         renderList();
-        toast('已新建文件夹「' + d.folder.name + '」');
+        toast('已新建' + (parentId ? '子文件夹' : '文件夹') + '「' + d.folder.name + '」');
       }).catch(function (e) { toast(e.message || '新建失败'); });
     });
   }
@@ -1117,24 +1145,26 @@
   }
   function removeFolder(fid) {
     var cnt = state.notes.filter(function (n) { return n.folderId === fid; }).length;
+    var kids = state.folders.filter(function (f) { return (f.parentId || '') === fid; }).length;
     sjConfirm({
       title: '删除文件夹「' + folderName(fid) + '」？',
-      message: '里面的 ' + cnt + ' 条笔记会退回「未分类」，笔记本身不会删。',
+      message: '里面的 ' + cnt + ' 条笔记会退回「未分类」，笔记本身不会删。' +
+        (kids ? ' 下面的 ' + kids + ' 个子文件夹会移到上一级，不会一起删掉。' : ''),
       okText: '删除',
       cancelText: '取消'
     }).then(function (ok) {
       if (!ok) return;
       api('/folders/' + fid, { method: 'DELETE' }).then(function () {
-        state.folders = state.folders.filter(function (f) { return f.id !== fid; });
-        writeFolderCache(state.folders);
         state.notes.forEach(function (n) { if (n.folderId === fid) delete n.folderId; });
+        return loadFolders();          // 子文件夹被服务端提上来，以服务端为准重画
+      }).then(function () {
         renderList();
         toast('文件夹已删除，笔记已退回未分类');
       }).catch(function (e) { toast(e.message || '删除失败'); });
     });
   }
-  // 文件夹右侧「⋯」的小菜单（重命名 / 删除）
-  function showFolderMenu(fid, anchor) {
+  // 文件夹右侧「⋯」/ 右键的小菜单（新建笔记 / 新建子文件夹 / 重命名 / 删除）
+  function showFolderMenu(fid, anchor, point) {
     var old = document.getElementById('sj-folder-menu');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var light = false;
@@ -1149,7 +1179,7 @@
     box.style.cssText = 'position:fixed;z-index:2147483000;min-width:136px;padding:4px;border-radius:10px;'
       + 'background:' + bg + ';border:1px solid ' + bd + ';box-shadow:0 14px 36px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:2px;';
 
-    [['rename', '重命名'], ['delete', '删除文件夹']].forEach(function (it) {
+    [['new-note', '新建笔记'], ['new-sub', '新建子文件夹'], ['rename', '重命名'], ['delete', '删除文件夹']].forEach(function (it) {
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = it[1];
@@ -1160,14 +1190,17 @@
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         close();
-        if (it[0] === 'rename') renameFolder(fid); else removeFolder(fid);
+        if (it[0] === 'new-note') newNote(fid);
+        else if (it[0] === 'new-sub') createFolder(fid);
+        else if (it[0] === 'rename') renameFolder(fid);
+        else removeFolder(fid);
       });
       box.appendChild(b);
     });
 
     document.body.appendChild(box);
-    var r = anchor.getBoundingClientRect();
-    var w = box.offsetWidth || 136, h = box.offsetHeight || 80;
+    var r = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y } : anchor.getBoundingClientRect();
+    var w = box.offsetWidth || 136, h = box.offsetHeight || 110;
     var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
     var top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
@@ -1234,6 +1267,8 @@
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
+    var folderRow = document.getElementById('sj-new-folder') && document.getElementById('sj-new-folder').parentNode;
+    if (folderRow) folderRow.style.display = state.token ? '' : 'none';   // 未登录没有文件夹，这行没意义
     paintFolderPill();
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
@@ -1260,21 +1295,43 @@
       return;
     }
 
-    var html = state.folders.map(function (f) {
+    // 文件夹是树：根文件夹 + 子文件夹，子级缩进显示在父级正文里
+    function renderFolder(f, depth) {
       var inside = sortGroup(notes.filter(function (n) { return n.folderId === f.id; }), order);
+      var kids = state.folders.filter(function (x) { return (x.parentId || '') === f.id; });
       var collapsed = isCollapsed(f.id);
-      return '<div class="sj-folder' + (collapsed ? ' sj-collapsed' : '') + '" data-fid="' + f.id + '">' +
-        '<div class="sj-folder-head" data-fid="' + f.id + '" draggable="true" title="' + esc(f.name) + '（拖动可调整顺序，拖笔记到这里可移入）">' +
+      var body = '';
+      if (!collapsed) {
+        body = inside.map(itemHtml).join('') + kids.map(function (k) { return renderFolder(k, depth + 1); }).join('');
+        if (!body) body = '<div class="sj-folder-empty">空文件夹，把笔记拖进来</div>';
+      }
+      return '<div class="sj-folder' + (collapsed ? ' sj-collapsed' : '') + '" data-fid="' + f.id + '" data-depth="' + depth + '">' +
+        '<div class="sj-folder-head" data-fid="' + f.id + '" draggable="true" title="' + esc(f.name) + '（拖动排序，拖笔记到这里可移入，右键更多）">' +
           '<span class="sj-folder-arrow">' + (collapsed ? '▸' : '▾') + '</span>' +
           '<span class="sj-folder-icon">' + icon('folder', 14) + '</span>' +
           '<span class="sj-folder-name">' + esc(f.name) + '</span>' +
           '<span class="sj-folder-count">' + inside.length + '</span>' +
-          '<button class="sj-folder-more" data-fid="' + f.id + '" title="重命名 / 删除">⋯</button>' +
+          '<button class="sj-folder-more" data-fid="' + f.id + '" title="更多：新建笔记 / 新建子文件夹 / 重命名 / 删除">⋯</button>' +
         '</div>' +
-        '<div class="sj-folder-body">' + (collapsed ? '' : inside.map(itemHtml).join('') ||
-          '<div class="sj-folder-empty">空文件夹，把笔记拖进来</div>') + '</div>' +
+        '<div class="sj-folder-body">' + body + '</div>' +
         '</div>';
-    }).join('');
+    }
+    var html = state.folders
+      .filter(function (f) { return !f.parentId || !folderById(f.parentId); })
+      .map(function (f) { return renderFolder(f, 0); }).join('');
+
+    // 新建笔记的目标文件夹下拉（树序 + 缩进）
+    var sel = $('#sj-new-folder');
+    if (sel) {
+      var keep = sel.value;
+      var opts = ['<option value="">未分类</option>'];
+      flatFolders().forEach(function (it) {
+        var pad = it.depth ? new Array(it.depth + 1).join('　') + '└ ' : '';
+        opts.push('<option value="' + it.folder.id + '">' + esc(pad + it.folder.name) + '</option>');
+      });
+      sel.innerHTML = opts.join('');
+      sel.value = keep && (keep === '' || folderById(keep)) ? keep : '';
+    }
 
     // 未分类笔记放在文件夹后面，整块作为一个投放区（拖到这里 = 移出文件夹）
     html += '<div class="sj-loose" data-fid="">' +
@@ -1289,13 +1346,43 @@
 
   /** 文件夹拖完：按 DOM 顺序重排 state.folders 并写回服务端 */
   function finishFolderSort() {
-    var fids = [].map.call(els['sj-list'].querySelectorAll('.sj-folder'), function (el) {
-      return el.getAttribute('data-fid');
-    });
     var byFid = {};
     state.folders.forEach(function (f) { byFid[f.id] = f; });
-    var next = fids.map(function (id) { return byFid[id]; }).filter(Boolean);
-    if (next.length !== state.folders.length) return;
+    // 目录是树：每个父级各自按 DOM 里的先后顺序编号；
+    // 折叠起来的子文件夹没进 DOM，保持原来的相对位置（别被挤到末尾）
+    var dom = {}, old = {};
+    [].forEach.call(els['sj-list'].querySelectorAll('.sj-folder'), function (el) {
+      var f = byFid[el.getAttribute('data-fid')];
+      if (!f) return;
+      var p = f.parentId || '';
+      (dom[p] = dom[p] || []).push(f);
+    });
+    if (!Object.keys(dom).length) return;
+    state.folders.forEach(function (f) {
+      var p = f.parentId || '';
+      (old[p] = old[p] || []).push(f);
+    });
+    var groups = {};
+    Object.keys(old).forEach(function (p) {
+      var arr = dom[p];
+      if (!arr) { groups[p] = old[p].slice(); return; }
+      var merged = arr.slice();
+      old[p].forEach(function (f) { if (merged.indexOf(f) < 0) merged.push(f); });
+      groups[p] = merged;
+    });
+    Object.keys(dom).forEach(function (p) { if (!groups[p]) groups[p] = dom[p].slice(); });
+
+    var next = [], seen = {};
+    (function walk(pid, depth) {
+      if (depth > 8) return;
+      (groups[pid] || []).forEach(function (f) {
+        if (seen[f.id]) return;
+        seen[f.id] = 1;
+        next.push(f);
+        walk(f.id, depth + 1);
+      });
+    })('', 0);
+    state.folders.forEach(function (f) { if (!seen[f.id]) { seen[f.id] = 1; next.push(f); } });
     state.folders = next;
     writeFolderCache(state.folders);
     renderList();
@@ -1470,6 +1557,12 @@
 
   function closePop() {
     if (els['sj-pop']) els['sj-pop'].classList.remove('sj-open');
+    // 文件夹下拉如果是「点外面 / Esc」关掉的，按取消处理
+    if (state.folderPicker) {
+      var cancel = state.folderPicker;
+      state.folderPicker = null;
+      cancel(null);
+    }
   }
 
   function openPop(html, anchor, width) {
@@ -1478,9 +1571,15 @@
     pop.style.width = (width || 300) + 'px';
     pop.classList.add('sj-open');
     var r = anchor.getBoundingClientRect();
-    var left = Math.max(8, Math.min(r.left, window.innerWidth - (width || 300) - 12));
+    var w = width || 300;
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 12));
     pop.style.left = left + 'px';
-    pop.style.top = Math.min(r.bottom + 6, window.innerHeight - 260) + 'px';
+    pop.style.top = '0px';
+    var ph = pop.offsetHeight;                 // 先量高度，再决定放下方还是翻到上方
+    var below = r.bottom + 6;
+    var above = r.top - ph - 6;
+    var top = (below + ph > window.innerHeight - 8 && above > 8) ? above : below;
+    pop.style.top = Math.max(8, Math.min(top, window.innerHeight - ph - 8)) + 'px';
   }
 
   function openEmojiPop(anchor) {
@@ -2564,13 +2663,12 @@
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
     $('#sj-new-btn').addEventListener('click', function () {
-      // 有文件夹就让人挑一个再建；没文件夹（未登录 / 还没建过）直接建，不挡路
-      if (!state.folders.length) return newNote();
-      sjPickFolder({ title: '新建到哪个文件夹', current: state.lastNewFid || '' }).then(function (fid) {
-        if (fid === null) return;
-        state.lastNewFid = fid;
-        newNote(fid);
-      });
+      // 目标文件夹由侧栏「新建到」下拉决定：文件夹再多也就是个下拉，不会把界面撑长
+      var sel = $('#sj-new-folder');
+      var fid = sel ? sel.value : '';
+      if (fid && !folderById(fid)) fid = '';
+      state.lastNewFid = fid;
+      newNote(fid);
     });
 
     els['sj-search'].addEventListener('input', function (e) {
@@ -2648,6 +2746,7 @@
         var dragF = els['sj-list'].querySelector('.sj-folder.sj-dragging');
         var overF = e.target.closest ? e.target.closest('.sj-folder') : null;
         if (!dragF || !overF || overF === dragF) return;
+        if (overF.parentNode !== dragF.parentNode) return;   // 只管同级排序，别把 DOM 拖成伪嵌套
         var rf = overF.getBoundingClientRect();
         var afterF = (e.clientY - rf.top) > rf.height / 2;
         els['sj-list'].insertBefore(dragF, afterF ? overF.nextSibling : overF);
@@ -2737,6 +2836,7 @@
       if (ts.kind === 'folder') {
         var overF = under.closest('.sj-folder');
         if (!overF || overF === el) return;
+        if (overF.parentNode !== el.parentNode) return;      // 触屏也只做同级排序
         var rf = overF.getBoundingClientRect();
         els['sj-list'].insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
       } else {
@@ -2847,7 +2947,11 @@
 
     els['sj-list'].addEventListener('touchcancel', tsReset);
     els['sj-list'].addEventListener('contextmenu', function (e) {
-      if (ts.active) e.preventDefault();
+      if (ts.active) { e.preventDefault(); return; }        // 长按拖动中，别弹菜单
+      var head = e.target.closest && e.target.closest('.sj-folder-head');
+      if (!head) return;
+      e.preventDefault();
+      showFolderMenu(head.getAttribute('data-fid'), head, { x: e.clientX, y: e.clientY });
     });
 
     // 侧栏：鼠标指向被省略的标题时，浮层显示完整标题（触屏设备不弹，免得点完留个白框）
@@ -2881,11 +2985,12 @@
     $('#sj-save-btn').addEventListener('click', function () { save({ manual: true }); });
     $('#sj-del-btn').addEventListener('click', removeCurrent);
     var folderPill = $('#sj-note-folder');
-    if (folderPill) folderPill.addEventListener('click', function () {
+    if (folderPill) folderPill.addEventListener('click', function (e) {
+      e.stopPropagation();
       var n = currentNote();
       if (!n) return;
       if (!state.folders.length) return toast('还没有文件夹，先点「新建文件夹」');
-      sjPickFolder({ title: '移到哪个文件夹', current: n.folderId || '' }).then(function (fid) {
+      sjPickFolder({ anchor: folderPill, title: '移到哪个文件夹', current: n.folderId || '' }).then(function (fid) {
         if (fid === null) return;
         moveNoteToFolder(n.id, fid);
       });
@@ -2979,6 +3084,14 @@
 
     // 表情 / 提示框 弹层
     els['sj-pop'].addEventListener('click', function (e) {
+      if (e.target.closest('[data-fp-ok]')) {
+        var pickOk = state.folderPicker;
+        var selOk = els['sj-pop'].querySelector('.sj-fp-select');
+        state.folderPicker = null;
+        els['sj-pop'].classList.remove('sj-open');
+        if (pickOk) pickOk(selOk ? (selOk.value || '') : '');
+        return;
+      }
       var em = e.target.closest('[data-emoji]');
       if (em) {
         closePop();
@@ -3052,6 +3165,11 @@
     });
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && els['sj-pop'] && els['sj-pop'].classList.contains('sj-open')) {
+        closePop();
+        e.stopPropagation();
+        return;
+      }
       if (e.key === 'Escape' && els['sj-side'] && els['sj-side'].classList.contains('sj-show')) {
         setSide(false);
         e.stopPropagation();
