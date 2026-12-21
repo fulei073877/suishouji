@@ -490,7 +490,7 @@
     /* 引用块：淡底色 + 左侧彩色竖线，竖线用伪元素画并上下跟内边距对齐，贴在文字两侧 */
     '#sj-note-preview blockquote{position:relative;margin:.8em 0;padding:7px 12px 7px 16px;border-radius:0 10px 10px 0;',
     'color:var(--sj-text-2);background:rgba(124,156,255,.09);}',
-    '#sj-note-preview blockquote::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--sj-accent);}',
+    '#sj-note-preview blockquote::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0;background:var(--sj-accent);}',
     /* 按内容上色：提示蓝 / 功能紫 / 警告琥珀 / 完成绿 / 错误红 / 引用青，底色跟着竖线走 */
     '#sj-note-preview blockquote.sj-q-tip,#sj-note-preview blockquote.sj-q-tip::before{--sj-q:#4c8dff;}',
     '#sj-note-preview blockquote.sj-q-func,#sj-note-preview blockquote.sj-q-func::before{--sj-q:#a855f7;}',
