@@ -66,7 +66,12 @@
   .article p{margin:.7em 0}
   .article ul,.article ol{padding-left:1.4em;margin:.7em 0}
   .article li{margin:.25em 0}
-  .article blockquote{margin:1em 0;padding:.4em 1em;border-left:3px solid var(--line);color:var(--sub)}
+  .article blockquote{position:relative;margin:1em 0;padding:0 0 0 14px;color:var(--sub)}
+  .article blockquote::before{content:"";position:absolute;left:0;top:.32em;bottom:.32em;width:3px;
+    border-radius:2px;background:var(--link)}
+  .article blockquote>:first-child{margin-top:0}
+  .article blockquote>:last-child{margin-bottom:0}
+  .article blockquote p{margin:.35em 0}
   .article img{max-width:100%;border-radius:10px}
   .article table{border-collapse:collapse;width:100%;margin:1em 0;font-size:15px;table-layout:auto}
   .article th,.article td{border:1px solid var(--line);padding:8px 10px;text-align:left;

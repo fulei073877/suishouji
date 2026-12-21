@@ -285,12 +285,13 @@
     '.sj-item.sj-drop-after{box-shadow:inset 0 -2px 0 var(--sj-accent,#4c8bf5);}',
     '.sj-item-head{display:flex;align-items:center;gap:6px;}',
     '.sj-item-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-    '.sj-share-tag{flex:0 0 auto;font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;',
+    '.sj-share-tag{flex:0 0 auto;font-size:10px;line-height:1;padding:2px 4px;border-radius:5px;',
     '  color:var(--sj-accent,#7c9cff);background:color-mix(in srgb, currentColor 16%, transparent);',
     '  border:1px solid color-mix(in srgb, currentColor 32%, transparent);white-space:nowrap;}',
     '.sj-btn.sj-shared{color:var(--sj-accent,#7c9cff);background:color-mix(in srgb, currentColor 14%, transparent);',
     '  border-color:color-mix(in srgb, currentColor 30%, transparent);}',
     '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--sj-text-3);margin-top:1px;line-height:1.35;}',
+    '.sj-meta-right{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;}',
     '.sj-item-ex{font-size:11.5px;color:var(--sj-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;}',
     // 条目不再显示正文摘要，但保留该类以防外部注入的旧样式引用（不再渲染）
     '.sj-list-tip{position:fixed;z-index:10005;max-width:300px;padding:7px 10px;border-radius:9px;background:var(--sj-bg-solid);',
@@ -392,8 +393,9 @@
     '.sj-fp-search2{width:100%;box-sizing:border-box;height:32px;padding:0 10px;margin:0 0 5px;border:1px solid var(--sj-border);',
     'border-radius:9px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
     '.sj-fp-search2:focus{border-color:var(--sj-accent);}',
-    '.sj-fp-list2{display:flex;flex-direction:column;gap:2px;max-height:min(40vh,232px);overflow-y:auto;overscroll-behavior:contain;margin:0;}',
-    '.sj-fp-list2 .sj-fp-opt{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:8px 9px;',
+    '.sj-fp-list2{display:flex;flex-direction:column;gap:2px;max-height:min(38vh,204px);overflow-y:auto;overscroll-behavior:contain;margin:0;}',
+    /* flex 列里不给 0 0 auto，行会被压扁（高度溢出时子项可收缩） */
+    '.sj-fp-list2 .sj-fp-opt{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;flex:0 0 34px;height:34px;padding:0 9px;',
     'border:1px solid transparent;border-radius:8px;background:none;color:var(--sj-text);font-size:13px;font-family:inherit;',
     'cursor:pointer;text-align:left;line-height:1.3;}',
     '.sj-fp-list2 .sj-fp-opt:hover{background:var(--sj-surface-2);}',
@@ -1423,9 +1425,10 @@
   function itemHtml(n) {
     return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" data-fid="' + esc(n.folderId || '') + '" draggable="true">' +
       '<div class="sj-item-head"><div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
-      (n.folderId ? '<span class="sj-folder-tag" title="所属文件夹">' + esc(folderName(n.folderId)) + '</span>' : '') +
-      (n.shareId ? '<span class="sj-share-tag">已分享</span>' : '') + '</div>' +
-      '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span><span>' + (n.content || '').length + ' 字</span></div>' +
+      (n.folderId ? '<span class="sj-folder-tag" title="所属文件夹">' + esc(folderName(n.folderId)) + '</span>' : '') + '</div>' +
+      '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span>' +
+        '<span class="sj-meta-right">' + (n.shareId ? '<span class="sj-share-tag">已分享</span>' : '') +
+        (n.content || '').length + ' 字</span></div>' +
       '</div>';
   }
 
@@ -2285,9 +2288,11 @@
     if (!list.length) return toast('没有可导入的内容');
     var exist = {};
     state.notes.forEach(function (n) { exist[normTitle(n.title)] = true; });
-    var dups = [];
+    var dups = [], seen = {};          // 本批内部同名的也算，别悄悄生成两条
     list.forEach(function (x) {
-      if (exist[normTitle(x.title)] && dups.indexOf(x.title) < 0) dups.push(x.title);
+      var k = normTitle(x.title);
+      if ((exist[k] || seen[k]) && dups.indexOf(x.title) < 0) dups.push(x.title);
+      seen[k] = true;
     });
     var show = '';
     if (dups.length) {
@@ -2305,8 +2310,11 @@
     function doCommit(skipDup) {
     var added = 0, skipped = 0;
     var fresh = [];
+    var batched = {};
     list.forEach(function (x) {
-      if (skipDup && exist[normTitle(x.title)]) { skipped++; return; }
+      var key = normTitle(x.title);
+      if (skipDup && (exist[key] || batched[key])) { skipped++; return; }
+      batched[key] = true;
       var one = { id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true };
       fresh.push(one);
       added++;
