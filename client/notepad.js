@@ -485,7 +485,12 @@
     '#sj-note-preview h1{font-size:22px;}#sj-note-preview h2{font-size:18px;}#sj-note-preview h3{font-size:16px;}',
     '#sj-note-preview p{margin:.6em 0;}#sj-note-preview ul,#sj-note-preview ol{margin:.5em 0;padding-left:1.4em;}',
     '#sj-note-preview li{margin:.22em 0;}',
-    '#sj-note-preview blockquote{margin:.7em 0;padding:.2em 0 .2em 12px;border-left:3px solid var(--sj-accent);color:var(--sj-text-2);}',
+    /* 引用竖线用伪元素画，上下各内收 .3em，贴着文字而不是把行高的空隙也框进去 */
+    '#sj-note-preview blockquote{position:relative;margin:.7em 0;padding:0 0 0 14px;color:var(--sj-text-2);}',
+    '#sj-note-preview blockquote::before{content:"";position:absolute;left:0;top:.32em;bottom:.32em;width:3px;border-radius:2px;background:var(--sj-accent);}',
+    /* 引用块的竖线只贴住文字：首尾子元素的外边距归零，块内段落间距也收紧 */
+    '#sj-note-preview blockquote>:first-child{margin-top:0;}#sj-note-preview blockquote>:last-child{margin-bottom:0;}',
+    '#sj-note-preview blockquote>p{margin:.35em 0;}',
     '#sj-note-preview code{background:var(--sj-surface-2);padding:2px 6px;border-radius:6px;font-size:13px;',
     'font-family:ui-monospace,Consolas,monospace;color:var(--sj-text);cursor:copy;transition:background-color .13s;}',
     '#sj-note-preview code:hover{background:var(--sj-border);}',
