@@ -59,7 +59,7 @@
   })();
 
   var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order', fold: 'sj_note_folders' };
-  var dragState = { id: null, justDragged: false };
+  var dragState = { id: null, fid: null, justDragged: false };
   var state = {
     notes: [],
     folders: [],
@@ -246,6 +246,10 @@
     '.sj-item.sj-active{background:var(--sj-surface-2);border-color:var(--sj-border-2);}',
     '.sj-item[draggable="true"]{cursor:grab;}',
     '.sj-item.sj-dragging{opacity:.45;cursor:grabbing;background:var(--sj-surface-2);}',
+    '.sj-folder.sj-dragging{opacity:.45;}',
+    '.sj-folder.sj-drop-before{box-shadow:inset 0 2px 0 var(--sj-accent,#7c9cff);}',
+    '.sj-folder.sj-drop-after{box-shadow:inset 0 -2px 0 var(--sj-accent,#7c9cff);}',
+    '.sj-folder-head[draggable="true"]{cursor:grab;}',
     '.sj-folder-new{flex:0 0 auto;margin-top:0;height:34px;padding:0 12px;font-size:12.5px;justify-content:center;white-space:nowrap;color:var(--sj-text-2);background:none;border:1px dashed var(--sj-border-2);}',
     '.sj-folder-new:hover{color:var(--sj-text);border-color:var(--sj-accent);}',
     '.sj-folder{margin:2px 0;}',
@@ -963,6 +967,19 @@
       return state.folders;
     }).catch(function () { return state.folders; });
   }
+  /** 文件夹拖动后按新顺序写回服务端（order 越小越靠前） */
+  function persistFolderOrder() {
+    if (!state.token) return;
+    var seq = state.folders.map(function (f, i) { return { id: f.id, order: i + 1 }; });
+    state.folders.forEach(function (f, i) { f.order = i + 1; });
+    seq.reduce(function (p, x) {
+      return p.then(function () {
+        return api('/folders/' + x.id, { method: 'PUT', body: { order: x.order } })
+          .catch(function () {});
+      });
+    }, Promise.resolve());
+  }
+
   function createFolder() {
     if (!state.token) return toast('登录后才能建文件夹');
     sjAsk({
@@ -1138,7 +1155,7 @@
       var inside = sortGroup(notes.filter(function (n) { return n.folderId === f.id; }), order);
       var collapsed = isCollapsed(f.id);
       return '<div class="sj-folder' + (collapsed ? ' sj-collapsed' : '') + '" data-fid="' + f.id + '">' +
-        '<div class="sj-folder-head" data-fid="' + f.id + '" title="' + esc(f.name) + '（拖笔记到这里可移入）">' +
+        '<div class="sj-folder-head" data-fid="' + f.id + '" draggable="true" title="' + esc(f.name) + '（拖动可调整顺序，拖笔记到这里可移入）">' +
           '<span class="sj-folder-arrow">' + (collapsed ? '▸' : '▾') + '</span>' +
           '<span class="sj-folder-icon">' + icon('folder', 14) + '</span>' +
           '<span class="sj-folder-name">' + esc(f.name) + '</span>' +
@@ -2426,6 +2443,19 @@
 
     /* ---- 侧栏拖动调整顺序 ---- */
     els['sj-list'].addEventListener('dragstart', function (e) {
+      // 拖文件夹 = 调整文件夹之间的顺序（不再往下走笔记的拖动逻辑）
+      var fh = e.target.closest && e.target.closest('.sj-folder-head');
+      if (fh && !(e.target.closest && e.target.closest('.sj-item'))) {
+        dragState.fid = fh.getAttribute('data-fid');
+        dragState.id = null;
+        var wrap = fh.closest('.sj-folder');
+        if (wrap) wrap.classList.add('sj-dragging');
+        try {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', 'folder:' + dragState.fid);
+        } catch (err) {}
+        return;
+      }
       var item = e.target.closest('.sj-item');
       if (!item) return;
       dragState.id = item.getAttribute('data-id');
@@ -2443,6 +2473,17 @@
     }
 
     els['sj-list'].addEventListener('dragover', function (e) {
+      if (dragState.fid) {
+        e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+        var dragF = els['sj-list'].querySelector('.sj-folder.sj-dragging');
+        var overF = e.target.closest ? e.target.closest('.sj-folder') : null;
+        if (!dragF || !overF || overF === dragF) return;
+        var rf = overF.getBoundingClientRect();
+        var afterF = (e.clientY - rf.top) > rf.height / 2;
+        els['sj-list'].insertBefore(dragF, afterF ? overF.nextSibling : overF);
+        return;
+      }
       if (!dragState.id) return;
       e.preventDefault();
       try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
@@ -2480,6 +2521,26 @@
     });
 
     els['sj-list'].addEventListener('dragend', function () {
+      if (dragState.fid) {
+        var draggingF = els['sj-list'].querySelector('.sj-folder.sj-dragging');
+        if (draggingF) draggingF.classList.remove('sj-dragging');
+        els['sj-list'].querySelectorAll('.sj-drop-before,.sj-drop-after').forEach(function (el) {
+          el.classList.remove('sj-drop-before', 'sj-drop-after');
+        });
+        var fids = [].map.call(els['sj-list'].querySelectorAll('.sj-folder'), function (el) {
+          return el.getAttribute('data-fid');
+        });
+        var byFid = {};
+        state.folders.forEach(function (f) { byFid[f.id] = f; });
+        var next = fids.map(function (id) { return byFid[id]; }).filter(Boolean);
+        dragState.fid = null;
+        if (next.length === state.folders.length) {
+          state.folders = next;
+          renderList();
+          persistFolderOrder();
+        }
+        return;
+      }
       var dragging = els['sj-list'].querySelector('.sj-dragging');
       if (dragging) dragging.classList.remove('sj-dragging');
       els['sj-list'].querySelectorAll('.sj-drop-into').forEach(function (el) { el.classList.remove('sj-drop-into'); });
