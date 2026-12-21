@@ -490,6 +490,13 @@
     /* 引用竖线用伪元素画，上下各内收 .3em，贴着文字而不是把行高的空隙也框进去 */
     '#sj-note-preview blockquote{position:relative;margin:.7em 0;padding:0 0 0 14px;color:var(--sj-text-2);}',
     '#sj-note-preview blockquote::before{content:"";position:absolute;left:0;top:.32em;bottom:.32em;width:3px;border-radius:2px;background:var(--sj-accent);}',
+    /* 引用块按内容上色：提示蓝 / 功能紫 / 警告琥珀 / 完成绿 / 错误红 / 引用青 */
+    '#sj-note-preview blockquote.sj-q-tip::before{background:#4c8dff;}',
+    '#sj-note-preview blockquote.sj-q-func::before{background:#a855f7;}',
+    '#sj-note-preview blockquote.sj-q-warn::before{background:#f5a524;}',
+    '#sj-note-preview blockquote.sj-q-ok::before{background:#22c55e;}',
+    '#sj-note-preview blockquote.sj-q-err::before{background:#ef4444;}',
+    '#sj-note-preview blockquote.sj-q-cite::before{background:#14b8a6;}',
     /* 引用块的竖线只贴住文字：首尾子元素的外边距归零，块内段落间距也收紧 */
     '#sj-note-preview blockquote>:first-child{margin-top:0;}#sj-note-preview blockquote>:last-child{margin-bottom:0;}',
     '#sj-note-preview blockquote>p{margin:.35em 0;}',
@@ -1930,6 +1937,25 @@
     codeEl.appendChild(frag);
   }
 
+  /** 引用块竖线上色：看开头是什么图标/关键词；认不出来的按顺序轮换，别一片同色 */
+  var QUOTE_KINDS = ['sj-q-tip', 'sj-q-func', 'sj-q-warn', 'sj-q-ok', 'sj-q-err', 'sj-q-cite'];
+  function paintQuotes(box) {
+    if (!box) return;
+    [].forEach.call(box.querySelectorAll('blockquote'), function (bq, i) {
+      var first = bq.firstElementChild;
+      var head = String((first ? first.textContent : bq.textContent) || '').slice(0, 24);
+      var cls = '';
+      if (/[⚠❗]|警告|注意|小心|慎用/.test(head)) cls = 'sj-q-warn';
+      else if (/💡|提示|小贴士|技巧/.test(head)) cls = 'sj-q-tip';
+      else if (/💬|功能|用法|说明/.test(head)) cls = 'sj-q-func';
+      else if (/[✅✔]|完成|成功|已解决/.test(head)) cls = 'sj-q-ok';
+      else if (/[❌✖]|错误|失败|坑|问题/.test(head)) cls = 'sj-q-err';
+      else if (/📌|来源|参考|出处/.test(head)) cls = 'sj-q-cite';
+      if (!cls) cls = QUOTE_KINDS[i % QUOTE_KINDS.length];
+      if (!bq.className) bq.className = cls; else bq.classList.add(cls);
+    });
+  }
+
   function renderPreview() {
     var n = currentNote();
     var text = els['sj-note-input'] ? els['sj-note-input'].value : (n ? n.content : '');
@@ -2013,6 +2039,7 @@
           });
         }
       });
+      paintQuotes(box);
       // 行内代码：点一下就复制
       Array.prototype.forEach.call(box.querySelectorAll('code'), function (c) {
         if (c.closest && c.closest('pre')) return;
