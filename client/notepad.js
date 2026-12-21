@@ -1092,6 +1092,11 @@
     var n = state.notes.filter(function (x) { return x.id === id; })[0];
     if (!n) return;
     if ((n.folderId || '') === (fid || '')) return;
+    // 落进去的文件夹要是折叠着的，顺手展开，免得笔记看起来凭空消失
+    if (fid && isCollapsed(fid)) {
+      var fold = readFold().filter(function (x) { return x !== fid; });
+      writeFold(fold);
+    }
     if (!state.token || String(n.id).indexOf('local_') === 0) {
       if (fid) n.folderId = fid; else delete n.folderId;
       renderList();
@@ -2575,7 +2580,12 @@
     });
 
     /* ---- 触屏：长按 0.4 秒进入拖动，手指移动排序，松手落库 ---- */
-    var ts = { timer: null, el: null, kind: '', x: 0, y: 0, active: false };
+    var ts = { timer: null, el: null, kind: '', x: 0, y: 0, active: false, dropFid: null };
+
+    function tsDropClear() {
+      ts.dropFid = null;
+      els['sj-list'].querySelectorAll('.sj-drop-into').forEach(function (n) { n.classList.remove('sj-drop-into'); });
+    }
 
     function tsReset() {
       if (ts.timer) { clearTimeout(ts.timer); ts.timer = null; }
@@ -2583,6 +2593,7 @@
       ts.active = false;
       ts.el = null;
       ts.kind = '';
+      tsDropClear();
     }
 
     function tsMove(x, y) {
@@ -2596,12 +2607,41 @@
         var rf = overF.getBoundingClientRect();
         els['sj-list'].insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
       } else {
-        var overI = under.closest('.sj-item');
-        if (!overI || overI === el) return;
-        // 触屏只做同一容器内的排序，换文件夹请用桌面拖拽
-        if (overI.parentNode !== el.parentNode) return;
-        var ri = overI.getBoundingClientRect();
-        el.parentNode.insertBefore(el, (y - ri.top) > ri.height / 2 ? overI.nextSibling : overI);
+        // 落点先看在哪块容器里：文件夹正文 / 文件夹头（折叠时）/ 未分类区
+        var box = under.closest('.sj-folder-body');
+        var fid = null;
+        if (box) {
+          var fw = box.closest('.sj-folder');
+          fid = fw ? (fw.getAttribute('data-fid') || '') : '';
+        } else {
+          var fh = under.closest('.sj-folder-head');
+          var lf = under.closest('.sj-loose');
+          if (fh) {
+            fid = fh.getAttribute('data-fid') || '';
+          } else if (lf) {
+            box = lf.querySelector('.sj-loose-body') || lf;
+            fid = '';
+          }
+        }
+        if (fid === null) return;    // 落在空白处，不处理
+
+        tsDropClear();
+        ts.dropFid = fid;
+        if (box) {
+          // 有容器：直接挪进去，按手指在目标条目上下半区决定插前还是插后
+          var overI = under.closest('.sj-item');
+          if (overI && overI !== el) {
+            var ri = overI.getBoundingClientRect();
+            box.insertBefore(el, (y - ri.top) > ri.height / 2 ? overI.nextSibling : overI);
+          } else if (el.parentNode !== box) {
+            box.appendChild(el);
+          }
+        } else {
+          // 折叠的文件夹只露出标题栏：高亮提示，松手再整篇移进去
+          var fw2 = under.closest('.sj-folder');
+          var h2 = fw2 ? fw2.querySelector('.sj-folder-head') : null;
+          if (h2) h2.classList.add('sj-drop-into');
+        }
       }
     }
 
@@ -2648,13 +2688,28 @@
       if (ts.timer) { clearTimeout(ts.timer); ts.timer = null; }
       if (!ts.active) return;
       var kind = ts.kind;
-      if (ts.el) ts.el.classList.remove('sj-dragging');
+      var el = ts.el;
+      var dropFid = ts.dropFid;
+      if (el) el.classList.remove('sj-dragging');
       ts.active = false;
       ts.el = null;
       ts.kind = '';
+      tsDropClear();
       dragState.justDragged = true;
       setTimeout(function () { dragState.justDragged = false; }, 320);
-      if (kind === 'folder') finishFolderSort(); else finishNoteSort();
+      if (kind === 'folder') { finishFolderSort(); return; }
+      var id = el ? el.getAttribute('data-id') : '';
+      var n = id ? state.notes.filter(function (x) { return x.id === id; })[0] : null;
+      var target = dropFid;
+      if (target == null && el) {
+        var w = el.closest('.sj-folder');
+        target = w ? (w.getAttribute('data-fid') || '') : '';
+      }
+      if (n && target != null && target !== (n.folderId || '')) {
+        moveNoteToFolder(id, target);          // 换文件夹 / 移出到未分类
+      } else {
+        finishNoteSort();                      // 只是同一块里换位置
+      }
     });
 
     els['sj-list'].addEventListener('touchcancel', tsReset);
