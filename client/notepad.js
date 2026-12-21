@@ -364,23 +364,36 @@
     '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
     '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
     '.sj-folder-pick{display:flex;flex-direction:column;gap:6px;min-width:0;}',
-    '.sj-fp-title{font-size:11.5px;color:var(--sj-text-3);padding:1px 2px 0;}',
     'background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
     'background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.25;}',
     '.sj-folder-pick{display:flex;flex-direction:column;gap:8px;min-width:0;}',
-    '.sj-fp-select{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--sj-border);border-radius:9px;',
     'padding:0 6px;background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
-    '.sj-fp-select:focus{border-color:var(--sj-accent);}',
-    '.sj-fp-ok{height:32px;}',
     '.sj-folder[data-depth="1"]{margin-left:11px;}',
     '.sj-folder[data-depth="2"]{margin-left:22px;}',
     '.sj-folder[data-depth="3"]{margin-left:33px;}',
     '.sj-folder[data-depth="4"]{margin-left:40px;}',
     '.sj-new-folder-row{display:flex;align-items:center;gap:6px;margin-top:7px;}',
     '.sj-new-folder-row > span{flex:0 0 auto;font-size:11.5px;color:var(--sj-text-3);}',
-    '.sj-new-folder-row select{flex:1 1 auto;min-width:0;height:28px;padding:0 6px;border:1px solid var(--sj-border);border-radius:8px;',
-    'background:var(--sj-surface-2);color:var(--sj-text);font-size:12px;font-family:inherit;outline:0;}',
-    '.sj-new-folder-row select:focus{border-color:var(--sj-accent);}',
+    '.sj-new-folder-btn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;height:29px;padding:0 9px;',
+    'border:1px solid var(--sj-border);border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);',
+    'font-size:12px;font-family:inherit;cursor:pointer;text-align:left;}',
+    '.sj-new-folder-btn:hover{border-color:var(--sj-accent);}',
+    '.sj-new-folder-btn .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-new-folder-btn .ar{flex:0 0 auto;font-style:normal;font-size:10px;color:var(--sj-text-3);}',
+    '.sj-fp-box{width:min(92vw,320px) !important;max-width:320px;}',
+    '.sj-fp-search2{width:100%;box-sizing:border-box;height:32px;padding:0 10px;margin:6px 0 4px;border:1px solid var(--sj-border);',
+    'border-radius:9px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
+    '.sj-fp-search2:focus{border-color:var(--sj-accent);}',
+    '.sj-fp-list2{display:flex;flex-direction:column;gap:2px;max-height:min(52vh,300px);overflow-y:auto;overscroll-behavior:contain;margin:4px 0 2px;}',
+    '.sj-fp-list2 .sj-fp-opt{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;padding:8px 9px;',
+    'border:1px solid transparent;border-radius:8px;background:none;color:var(--sj-text);font-size:13px;font-family:inherit;',
+    'cursor:pointer;text-align:left;line-height:1.3;}',
+    '.sj-fp-list2 .sj-fp-opt:hover{background:var(--sj-surface-2);}',
+    '.sj-fp-list2 .sj-fp-opt.sj-on{border-color:var(--sj-accent);background:rgba(124,156,255,.16);}',
+    '.sj-fp-list2 .sj-fp-opt i{flex:0 0 auto;display:inline-flex;color:var(--sj-text-3);}',
+    '.sj-fp-list2 .sj-fp-opt .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-fp-list2 .sj-fp-opt .ct{flex:0 0 auto;font-size:10.5px;color:var(--sj-text-3);}',
+    '.sj-fp-none{padding:14px 2px;text-align:center;font-size:12px;color:var(--sj-text-3);}',
     '.sj-dlg-box select{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border,rgba(16,22,45,.1));border-radius:10px;',
     'padding:0 8px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
     '.sj-pick-list{display:flex;flex-direction:column;gap:4px;max-height:min(46vh,300px);overflow:auto;margin:2px 0 4px;}',
@@ -624,7 +637,9 @@
       '          <button class="sj-btn sj-primary sj-new" id="sj-new-btn">' + icon('plus', 16) + '新建笔记</button>',
       '          <button class="sj-btn sj-folder-new" id="sj-folder-new" title="新建文件夹，用来给笔记分类">' + icon('folder', 14) + '新建文件夹</button>',
       '        </div>',
-      '        <div class="sj-new-folder-row"><span>新建到</span><select id="sj-new-folder" title="新建的笔记放进哪个文件夹"></select></div>',
+      '        <div class="sj-new-folder-row"><span>新建到</span>' +
+      '<button type="button" class="sj-new-folder-btn" id="sj-new-folder" title="新建的笔记放进哪个文件夹">' +
+      '<span class="nm">未分类</span><i class="ar">▾</i></button></div>',
       '        <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '      </div>',
       '      <div class="sj-list" id="sj-list"></div>',
@@ -941,27 +956,109 @@
     return sjDialog(o).then(function (v) { return v === true; });
   }
 
-  /** 选文件夹：'' = 未分类，null = 取消。原生下拉，文件夹再多也只有一个控件高 */
+  /** 选文件夹弹窗：'' = 未分类，null = 取消。列表在弹窗里滚动，文件夹再多也不占侧栏高度 */
   function sjPickFolder(opts) {
     var o = opts || {};
-    var anchor = o.anchor || $('#sj-new-btn') || els['sj-note-panel'];
-    var cur = o.current || '';
-    var rows = ['<option value="">未分类</option>'];
-    flatFolders().forEach(function (it) {
-      var pad = it.depth ? new Array(it.depth + 1).join('　') + '└ ' : '';
-      rows.push('<option value="' + esc(it.folder.id) + '"' + (it.folder.id === cur ? ' selected' : '') + '>' +
-        esc(pad + it.folder.name) + '</option>');
-    });
-    var html = '<div class="sj-folder-pick">' +
-      (o.title ? '<div class="sj-fp-title">' + esc(o.title) + '</div>' : '') +
-      '<select class="sj-fp-select">' + rows.join('') + '</select>' +
-      '<button type="button" class="sj-btn sj-primary sj-fp-ok" data-fp-ok="1">确定</button>' +
-      '</div>';
-    openPop(html, anchor, 236);
     return new Promise(function (resolve) {
-      state.folderPicker = resolve;
-      var sel = els['sj-pop'].querySelector('.sj-fp-select');
-      if (sel && !isMobile()) { try { sel.focus(); } catch (e) {} }
+      var items = [{ id: '', name: '未分类', depth: 0, path: '未分类', count: state.notes.filter(function (n) { return !n.folderId || !folderName(n.folderId); }).length }];
+      flatFolders().forEach(function (it) {
+        items.push({
+          id: it.folder.id,
+          name: it.folder.name,
+          depth: it.depth + 1,
+          path: folderPath(it.folder.id),
+          count: state.notes.filter(function (n) { return n.folderId === it.folder.id; }).length
+        });
+      });
+
+      var mask = document.createElement('div');
+      mask.className = 'sj-dlg';
+      var box = document.createElement('div');
+      box.className = 'sj-dlg-box sj-fp-box';
+
+      var h = document.createElement('h4');
+      h.textContent = o.title || '选一个文件夹';
+      box.appendChild(h);
+
+      var many = items.length > 9;
+      var search = null;
+      if (many) {
+        search = document.createElement('input');
+        search.type = 'text';
+        search.className = 'sj-fp-search2';
+        search.placeholder = '搜索文件夹';
+        search.setAttribute('autocomplete', 'off');
+        box.appendChild(search);
+      }
+
+      var list = document.createElement('div');
+      list.className = 'sj-fp-list2';
+      var cur = o.current || '';
+      function rowHtml(it) {
+        var pad = it.depth ? new Array(Math.min(it.depth, 4) + 1).join('　') + '└ ' : '';
+        return '<button type="button" class="sj-fp-opt' + (it.id === cur ? ' sj-on' : '') + '" data-fid="' + esc(it.id) + '"' +
+          ' data-name="' + esc(it.path) + '">' + icon(it.id ? 'folder' : 'list', 13) +
+          '<span class="nm">' + esc(pad + it.name) + '</span>' +
+          (it.count ? '<span class="ct">' + it.count + '</span>' : '') +
+          '</button>';
+      }
+      list.innerHTML = items.map(rowHtml).join('') + '<div class="sj-fp-none" hidden>没有匹配的文件夹</div>';
+      box.appendChild(list);
+
+      var acts = document.createElement('div');
+      acts.className = 'sj-dlg-acts';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'sj-btn';
+      cancel.textContent = '取消';
+      var ok = document.createElement('button');
+      ok.type = 'button';
+      ok.className = 'sj-btn sj-primary';
+      ok.textContent = '确定';
+      acts.appendChild(cancel);
+      acts.appendChild(ok);
+      box.appendChild(acts);
+      mask.appendChild(box);
+
+      var host = document.getElementById('sj-note-root') || document.body;
+      host.appendChild(mask);
+
+      var closed = false;
+      function close(val) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+        resolve(val);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(null); }
+        if (e.key === 'Enter') { e.stopPropagation(); close(cur); }
+      }
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest('.sj-fp-opt');
+        if (!b) return;
+        cur = b.getAttribute('data-fid') || '';
+        list.querySelectorAll('.sj-fp-opt').forEach(function (x) { x.classList.toggle('sj-on', x === b); });
+      });
+      if (search) {
+        search.addEventListener('input', function () {
+          var q = String(search.value || '').trim().toLowerCase();
+          var shown = 0;
+          list.querySelectorAll('.sj-fp-opt').forEach(function (b) {
+            var hit = !q || String(b.getAttribute('data-name') || '').toLowerCase().indexOf(q) >= 0;
+            b.style.display = hit ? '' : 'none';
+            if (hit) shown++;
+          });
+          var none = list.querySelector('.sj-fp-none');
+          if (none) none.hidden = shown > 0;
+        });
+      }
+      cancel.addEventListener('click', function () { close(null); });
+      ok.addEventListener('click', function () { close(cur); });
+      mask.addEventListener('click', function (e) { if (e.target === mask) close(null); });
+      document.addEventListener('keydown', onKey, true);
+      setTimeout(function () { try { (many && !isMobile() ? search : ok).focus(); } catch (e) {} }, 60);
     });
   }
 
@@ -1036,7 +1133,22 @@
     while (f && f.parentId && guard++ < 20) { d++; f = folderById(f.parentId); }
     return d;
   }
-  /** 按树序铺平（父在前、子紧随），供下拉框与选择器使用 */
+  /** 文件夹的完整路径：工作 / 2026 归档 */
+  function folderPath(fid) {
+    var names = [], f = folderById(fid), guard = 0;
+    while (f && guard++ < 20) { names.unshift(f.name); f = f.parentId ? folderById(f.parentId) : null; }
+    return names.join(' / ');
+  }
+  /** 侧栏「新建到」按钮：显示当前选中的文件夹 */
+  function paintNewFolderBtn() {
+    var btn = document.getElementById('sj-new-folder');
+    if (!btn) return;
+    var fid = state.lastNewFid || '';
+    if (fid && !folderById(fid)) { fid = ''; state.lastNewFid = ''; }
+    btn.querySelector('.nm').textContent = fid ? folderName(fid) : '未分类';
+    btn.title = '新建的笔记放进：' + (fid ? folderPath(fid) : '未分类') + '（点击更换）';
+  }
+  /** 按树序铺平（父在前、子紧随），供选择器使用 */
   function flatFolders() {
     var out = [];
     (function walk(pid, depth) {
@@ -1267,7 +1379,7 @@
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
-    var folderRow = document.getElementById('sj-new-folder') && document.getElementById('sj-new-folder').parentNode;
+    var folderRow = document.querySelector('.sj-new-folder-row');
     if (folderRow) folderRow.style.display = state.token ? '' : 'none';   // 未登录没有文件夹，这行没意义
     paintFolderPill();
     var q = state.query.trim().toLowerCase();
@@ -1320,18 +1432,7 @@
       .filter(function (f) { return !f.parentId || !folderById(f.parentId); })
       .map(function (f) { return renderFolder(f, 0); }).join('');
 
-    // 新建笔记的目标文件夹下拉（树序 + 缩进）
-    var sel = $('#sj-new-folder');
-    if (sel) {
-      var keep = sel.value;
-      var opts = ['<option value="">未分类</option>'];
-      flatFolders().forEach(function (it) {
-        var pad = it.depth ? new Array(it.depth + 1).join('　') + '└ ' : '';
-        opts.push('<option value="' + it.folder.id + '">' + esc(pad + it.folder.name) + '</option>');
-      });
-      sel.innerHTML = opts.join('');
-      sel.value = keep && (keep === '' || folderById(keep)) ? keep : '';
-    }
+    paintNewFolderBtn();   // 侧栏「新建到」按钮上的文件夹名
 
     // 未分类笔记放在文件夹后面，整块作为一个投放区（拖到这里 = 移出文件夹）
     html += '<div class="sj-loose" data-fid="">' +
@@ -1557,12 +1658,6 @@
 
   function closePop() {
     if (els['sj-pop']) els['sj-pop'].classList.remove('sj-open');
-    // 文件夹下拉如果是「点外面 / Esc」关掉的，按取消处理
-    if (state.folderPicker) {
-      var cancel = state.folderPicker;
-      state.folderPicker = null;
-      cancel(null);
-    }
   }
 
   function openPop(html, anchor, width) {
@@ -2663,12 +2758,22 @@
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
     $('#sj-new-btn').addEventListener('click', function () {
-      // 目标文件夹由侧栏「新建到」下拉决定：文件夹再多也就是个下拉，不会把界面撑长
-      var sel = $('#sj-new-folder');
-      var fid = sel ? sel.value : '';
+      // 目标文件夹由侧栏「新建到」决定（点开是弹窗选，不占列表高度）
+      var fid = state.lastNewFid || '';
       if (fid && !folderById(fid)) fid = '';
-      state.lastNewFid = fid;
       newNote(fid);
+    });
+
+    // 「新建到」：点按钮弹窗选文件夹
+    var newFolderBtn = document.getElementById('sj-new-folder');
+    if (newFolderBtn) newFolderBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!state.token) return;
+      sjPickFolder({ title: '新建的笔记放进哪个文件夹', current: state.lastNewFid || '' }).then(function (fid) {
+        if (fid === null) return;
+        state.lastNewFid = fid;
+        paintNewFolderBtn();
+      });
     });
 
     els['sj-search'].addEventListener('input', function (e) {
@@ -3084,14 +3189,6 @@
 
     // 表情 / 提示框 弹层
     els['sj-pop'].addEventListener('click', function (e) {
-      if (e.target.closest('[data-fp-ok]')) {
-        var pickOk = state.folderPicker;
-        var selOk = els['sj-pop'].querySelector('.sj-fp-select');
-        state.folderPicker = null;
-        els['sj-pop'].classList.remove('sj-open');
-        if (pickOk) pickOk(selOk ? (selOk.value || '') : '');
-        return;
-      }
       var em = e.target.closest('[data-emoji]');
       if (em) {
         closePop();
