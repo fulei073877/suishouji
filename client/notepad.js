@@ -376,7 +376,17 @@
     'border:1px solid var(--sj-border);border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);',
     'font-size:12px;font-family:inherit;cursor:pointer;text-align:left;}',
     '.sj-fp-box{width:min(92vw,320px) !important;max-width:320px;}',
-    '.sj-fp-search2{width:100%;box-sizing:border-box;height:32px;padding:0 10px;margin:6px 0 4px;border:1px solid var(--sj-border);',
+    '.sj-fp-sel{display:flex;flex-direction:column;gap:0;}',
+    '.sj-fp-combo{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;height:38px;padding:0 11px;',
+    'border:1px solid var(--sj-border);border-radius:10px;background:var(--sj-surface-2);color:var(--sj-text);',
+    'font-size:13px;font-family:inherit;cursor:pointer;text-align:left;}',
+    '.sj-fp-combo:hover,.sj-fp-combo.sj-open{border-color:var(--sj-accent);}',
+    '.sj-fp-combo .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-fp-combo .ar{flex:0 0 auto;font-style:normal;font-size:10px;color:var(--sj-text-3);transition:transform .16s;}',
+    '.sj-fp-combo.sj-open .ar{transform:rotate(180deg);}',
+    '.sj-fp-panel{display:none;margin-top:6px;}',
+    '.sj-fp-panel.sj-open{display:block;}',
+    '.sj-fp-search2{width:100%;box-sizing:border-box;height:32px;padding:0 10px;margin:0 0 5px;border:1px solid var(--sj-border);',
     'border-radius:9px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
     '.sj-fp-search2:focus{border-color:var(--sj-accent);}',
     '.sj-fp-list2{display:flex;flex-direction:column;gap:2px;max-height:min(52vh,300px);overflow-y:auto;overscroll-behavior:contain;margin:4px 0 2px;}',
@@ -948,7 +958,7 @@
     return sjDialog(o).then(function (v) { return v === true; });
   }
 
-  /** 选文件夹弹窗：'' = 未分类，null = 取消。列表在弹窗里滚动，文件夹再多也不占侧栏高度 */
+  /** 选文件夹弹窗：一个下拉框 + 展开的选项，'' = 未分类，null = 取消 */
   function sjPickFolder(opts) {
     var o = opts || {};
     return new Promise(function (resolve) {
@@ -962,6 +972,8 @@
           count: state.notes.filter(function (n) { return n.folderId === it.folder.id; }).length
         });
       });
+      var cur = o.current || '';
+      function labelOf(fid) { return fid ? (folderPath(fid) || '未分类') : '未分类'; }
 
       var mask = document.createElement('div');
       mask.className = 'sj-dlg';
@@ -972,6 +984,17 @@
       h.textContent = o.title || '选一个文件夹';
       box.appendChild(h);
 
+      // 下拉框本体
+      var sel = document.createElement('div');
+      sel.className = 'sj-fp-sel';
+      var combo = document.createElement('button');
+      combo.type = 'button';
+      combo.className = 'sj-fp-combo';
+      combo.innerHTML = '<span class="nm"></span><i class="ar">▾</i>';
+      sel.appendChild(combo);
+
+      var panel = document.createElement('div');
+      panel.className = 'sj-fp-panel';
       var many = items.length > 9;
       var search = null;
       if (many) {
@@ -980,22 +1003,22 @@
         search.className = 'sj-fp-search2';
         search.placeholder = '搜索文件夹';
         search.setAttribute('autocomplete', 'off');
-        box.appendChild(search);
+        panel.appendChild(search);
       }
-
       var list = document.createElement('div');
       list.className = 'sj-fp-list2';
-      var cur = o.current || '';
       function rowHtml(it) {
         var pad = it.depth ? new Array(Math.min(it.depth, 4) + 1).join('　') + '└ ' : '';
-        return '<button type="button" class="sj-fp-opt' + (it.id === cur ? ' sj-on' : '') + '" data-fid="' + esc(it.id) + '"' +
-          ' data-name="' + esc(it.path) + '">' + icon(it.id ? 'folder' : 'list', 13) +
+        return '<button type="button" class="sj-fp-opt" data-fid="' + esc(it.id) + '" data-name="' + esc(it.path) + '">' +
+          icon(it.id ? 'folder' : 'list', 13) +
           '<span class="nm">' + esc(pad + it.name) + '</span>' +
           (it.count ? '<span class="ct">' + it.count + '</span>' : '') +
           '</button>';
       }
       list.innerHTML = items.map(rowHtml).join('') + '<div class="sj-fp-none" hidden>没有匹配的文件夹</div>';
-      box.appendChild(list);
+      panel.appendChild(list);
+      sel.appendChild(panel);
+      box.appendChild(sel);
 
       var acts = document.createElement('div');
       acts.className = 'sj-dlg-acts';
@@ -1015,6 +1038,26 @@
       var host = document.getElementById('sj-note-root') || document.body;
       host.appendChild(mask);
 
+      function paint() {
+        combo.querySelector('.nm').textContent = labelOf(cur);
+        list.querySelectorAll('.sj-fp-opt').forEach(function (b) {
+          b.classList.toggle('sj-on', (b.getAttribute('data-fid') || '') === cur);
+        });
+      }
+      var opened = false;
+      function setOpen(on) {
+        opened = !!on;
+        panel.classList.toggle('sj-open', opened);
+        combo.classList.toggle('sj-open', opened);
+        if (opened) {
+          var on2 = list.querySelector('.sj-fp-opt.sj-on');
+          if (on2 && on2.scrollIntoView) { try { on2.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+          if (many && search && !isMobile()) { try { search.focus(); } catch (e) {} }
+        }
+      }
+      paint();
+      setOpen(false);            // 先只露一个下拉框，点它才展开选项
+
       var closed = false;
       function close(val) {
         if (closed) return;
@@ -1024,14 +1067,20 @@
         resolve(val);
       }
       function onKey(e) {
-        if (e.key === 'Escape') { e.stopPropagation(); close(null); }
-        if (e.key === 'Enter') { e.stopPropagation(); close(cur); }
+        if (e.key === 'Escape') {
+          e.preventDefault(); e.stopPropagation();
+          if (opened) setOpen(false); else close(null);   // 先收下拉，再关弹窗
+          return;
+        }
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(cur); }
       }
+      combo.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!opened); });
       list.addEventListener('click', function (e) {
         var b = e.target.closest('.sj-fp-opt');
         if (!b) return;
         cur = b.getAttribute('data-fid') || '';
-        list.querySelectorAll('.sj-fp-opt').forEach(function (x) { x.classList.toggle('sj-on', x === b); });
+        paint();
+        setOpen(false);            // 选完收起，像原生下拉那样
       });
       if (search) {
         search.addEventListener('input', function () {
@@ -1048,9 +1097,16 @@
       }
       cancel.addEventListener('click', function () { close(null); });
       ok.addEventListener('click', function () { close(cur); });
-      mask.addEventListener('click', function (e) { if (e.target === mask) close(null); });
+      // 点下拉以外的地方先收起，再点一次才关弹窗
+      box.addEventListener('click', function (e) {
+        if (opened && e.target !== mask && !sel.contains(e.target) && !acts.contains(e.target)) setOpen(false);
+      });
+      mask.addEventListener('click', function (e) {
+        if (e.target !== mask) return;
+        if (opened) setOpen(false); else close(null);
+      });
       document.addEventListener('keydown', onKey, true);
-      setTimeout(function () { try { (many && !isMobile() ? search : ok).focus(); } catch (e) {} }, 60);
+      setTimeout(function () { try { ok.focus(); } catch (e) {} }, 60);
     });
   }
 
