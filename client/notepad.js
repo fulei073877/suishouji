@@ -1263,6 +1263,7 @@
   }
 
   function createFolder(parentId) {
+    if (parentId && typeof parentId !== 'string') parentId = '';   // 兜底：事件对象之类的一律当顶层
     if (!state.token) return toast('登录后才能建文件夹');
     var parent = parentId ? folderById(parentId) : null;
     if (parent && folderDepth(parent.id) >= 3) return toast('最多 4 层目录，别套太深了');
@@ -2828,7 +2829,7 @@
     });
 
     /* ---- 文件夹：新建 / 折叠 / 菜单 / 重命名 ---- */
-    $('#sj-folder-new').addEventListener('click', createFolder);
+    $('#sj-folder-new').addEventListener('click', function () { createFolder(); });   // 别把点击事件当 parentId
 
     els['sj-list'].addEventListener('click', function (e) {
       var more = e.target.closest && e.target.closest('.sj-folder-more');
