@@ -250,6 +250,7 @@
     '.sj-folder.sj-drop-before{box-shadow:inset 0 2px 0 var(--sj-accent,#7c9cff);}',
     '.sj-folder.sj-drop-after{box-shadow:inset 0 -2px 0 var(--sj-accent,#7c9cff);}',
     '.sj-folder-head[draggable="true"]{cursor:grab;}',
+    '.sj-item,.sj-folder-head{-webkit-touch-callout:none;}',
     '.sj-folder-new{flex:0 0 auto;margin-top:0;height:34px;padding:0 12px;font-size:12.5px;justify-content:center;white-space:nowrap;color:var(--sj-text-2);background:none;border:1px dashed var(--sj-border-2);}',
     '.sj-folder-new:hover{color:var(--sj-text);border-color:var(--sj-accent);}',
     '.sj-folder{margin:2px 0;}',
@@ -1126,6 +1127,9 @@
   }
 
   function renderList() {
+    // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
+    var folderNewBtn = $('#sj-folder-new');
+    if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
       if (!q) return true;
@@ -1176,6 +1180,30 @@
       html = '<div class="sj-empty">' + (state.token ? '还没有笔记，点上面「新建笔记」' : '登录后即可把笔记存到服务器') + '</div>' + html;
     }
     els['sj-list'].innerHTML = html;
+  }
+
+  /** 文件夹拖完：按 DOM 顺序重排 state.folders 并写回服务端 */
+  function finishFolderSort() {
+    var fids = [].map.call(els['sj-list'].querySelectorAll('.sj-folder'), function (el) {
+      return el.getAttribute('data-fid');
+    });
+    var byFid = {};
+    state.folders.forEach(function (f) { byFid[f.id] = f; });
+    var next = fids.map(function (id) { return byFid[id]; }).filter(Boolean);
+    if (next.length !== state.folders.length) return;
+    state.folders = next;
+    renderList();
+    persistFolderOrder();
+  }
+
+  /** 笔记拖完：按 DOM 顺序写本地顺序 */
+  function finishNoteSort() {
+    var ids = [].map.call(els['sj-list'].querySelectorAll('.sj-item'), function (el) {
+      return el.getAttribute('data-id');
+    });
+    var rest = readOrder().filter(function (id) { return ids.indexOf(id) < 0; });
+    writeOrder(ids.filter(Boolean).concat(rest));
+    renderList();
   }
 
   function paintEditor() {
@@ -2432,7 +2460,10 @@
         return;
       }
       var head = e.target.closest && e.target.closest('.sj-folder-head');
-      if (head) toggleFold(head.getAttribute('data-fid'));
+      if (head) {
+        if (dragState.justDragged) { dragState.justDragged = false; return; }
+        toggleFold(head.getAttribute('data-fid'));
+      }
     });
 
     els['sj-list'].addEventListener('dblclick', function (e) {
@@ -2527,34 +2558,108 @@
         els['sj-list'].querySelectorAll('.sj-drop-before,.sj-drop-after').forEach(function (el) {
           el.classList.remove('sj-drop-before', 'sj-drop-after');
         });
-        var fids = [].map.call(els['sj-list'].querySelectorAll('.sj-folder'), function (el) {
-          return el.getAttribute('data-fid');
-        });
-        var byFid = {};
-        state.folders.forEach(function (f) { byFid[f.id] = f; });
-        var next = fids.map(function (id) { return byFid[id]; }).filter(Boolean);
         dragState.fid = null;
-        if (next.length === state.folders.length) {
-          state.folders = next;
-          renderList();
-          persistFolderOrder();
-        }
+        finishFolderSort();
+        dragState.justDragged = true;
+        setTimeout(function () { dragState.justDragged = false; }, 220);
         return;
       }
       var dragging = els['sj-list'].querySelector('.sj-dragging');
       if (dragging) dragging.classList.remove('sj-dragging');
       els['sj-list'].querySelectorAll('.sj-drop-into').forEach(function (el) { el.classList.remove('sj-drop-into'); });
       if (!dragState.id) return;
-      var ids = [].map.call(els['sj-list'].querySelectorAll('.sj-item'), function (el) {
-        return el.getAttribute('data-id');
-      });
-      // 只保留当前列表里出现的 id，其余（被搜索过滤掉的）接在后面
-      var rest = readOrder().filter(function (id) { return ids.indexOf(id) < 0; });
-      writeOrder(ids.filter(Boolean).concat(rest));
       dragState.id = null;
       dragState.justDragged = true;
       setTimeout(function () { dragState.justDragged = false; }, 220);
-      renderList();
+      finishNoteSort();
+    });
+
+    /* ---- 触屏：长按 0.4 秒进入拖动，手指移动排序，松手落库 ---- */
+    var ts = { timer: null, el: null, kind: '', x: 0, y: 0, active: false };
+
+    function tsReset() {
+      if (ts.timer) { clearTimeout(ts.timer); ts.timer = null; }
+      if (ts.el) ts.el.classList.remove('sj-dragging');
+      ts.active = false;
+      ts.el = null;
+      ts.kind = '';
+    }
+
+    function tsMove(x, y) {
+      var el = ts.el;
+      if (!el) return;
+      var under = document.elementFromPoint(x, y);
+      if (!under || !under.closest) return;
+      if (ts.kind === 'folder') {
+        var overF = under.closest('.sj-folder');
+        if (!overF || overF === el) return;
+        var rf = overF.getBoundingClientRect();
+        els['sj-list'].insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
+      } else {
+        var overI = under.closest('.sj-item');
+        if (!overI || overI === el) return;
+        // 触屏只做同一容器内的排序，换文件夹请用桌面拖拽
+        if (overI.parentNode !== el.parentNode) return;
+        var ri = overI.getBoundingClientRect();
+        el.parentNode.insertBefore(el, (y - ri.top) > ri.height / 2 ? overI.nextSibling : overI);
+      }
+    }
+
+    els['sj-list'].addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0];
+      var tgt = e.target;
+      if (!tgt || !tgt.closest) return;
+      if (tgt.closest('button')) return;
+      var head = tgt.closest('.sj-folder-head');
+      var item = tgt.closest('.sj-item');
+      var el, kind;
+      if (head) { el = head.closest('.sj-folder'); kind = 'folder'; }
+      else if (item) { el = item; kind = 'note'; }
+      else if (tgt.closest('.sj-folder')) { el = tgt.closest('.sj-folder'); kind = 'folder'; }
+      else return;
+      tsReset();
+      ts.x = t.clientX;
+      ts.y = t.clientY;
+      ts.timer = setTimeout(function () {
+        ts.timer = null;
+        ts.el = el;
+        ts.kind = kind;
+        ts.active = true;
+        el.classList.add('sj-dragging');
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
+      }, 400);
+    }, { passive: true });
+
+    els['sj-list'].addEventListener('touchmove', function (e) {
+      if (!ts.active) {
+        if (!ts.timer) return;
+        var t0 = e.touches[0];
+        if (Math.abs(t0.clientX - ts.x) > 8 || Math.abs(t0.clientY - ts.y) > 8) {
+          tsReset();          // 手指在滚动列表，不当成长按
+        }
+        return;
+      }
+      e.preventDefault();      // 拖动时别让列表跟着滚
+      tsMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+
+    els['sj-list'].addEventListener('touchend', function () {
+      if (ts.timer) { clearTimeout(ts.timer); ts.timer = null; }
+      if (!ts.active) return;
+      var kind = ts.kind;
+      if (ts.el) ts.el.classList.remove('sj-dragging');
+      ts.active = false;
+      ts.el = null;
+      ts.kind = '';
+      dragState.justDragged = true;
+      setTimeout(function () { dragState.justDragged = false; }, 320);
+      if (kind === 'folder') finishFolderSort(); else finishNoteSort();
+    });
+
+    els['sj-list'].addEventListener('touchcancel', tsReset);
+    els['sj-list'].addEventListener('contextmenu', function (e) {
+      if (ts.active) e.preventDefault();
     });
 
     // 侧栏：鼠标指向被省略的标题时，浮层显示完整标题（触屏设备不弹，免得点完留个白框）
