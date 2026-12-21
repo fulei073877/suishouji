@@ -505,6 +505,9 @@
     '#sj-note-preview blockquote.sj-q-ok{background:rgba(34,197,94,.09);}',
     '#sj-note-preview blockquote.sj-q-err{background:rgba(239,68,68,.09);}',
     '#sj-note-preview blockquote.sj-q-cite{background:rgba(20,184,166,.09);}',
+    /* 没图标/关键词的普通引用：统一淡灰，不参与彩色轮换 */
+    '#sj-note-preview blockquote.sj-q-plain,#sj-note-preview blockquote.sj-q-plain::before{--sj-q:#8b93a5;}',
+    '#sj-note-preview blockquote.sj-q-plain{background:rgba(139,147,165,.13);}',
     '#sj-note-preview blockquote[class*="sj-q-"]::before{background:var(--sj-q);}',
     /* 引用块的竖线只贴住文字：首尾子元素的外边距归零，块内段落间距也收紧 */
     '#sj-note-preview blockquote>:first-child{margin-top:0;}#sj-note-preview blockquote>:last-child{margin-bottom:0;}',
@@ -1960,7 +1963,7 @@
       else if (/[✅✔]|完成|成功|已解决/.test(head)) cls = 'sj-q-ok';
       else if (/[❌✖]|错误|失败|坑|问题/.test(head)) cls = 'sj-q-err';
       else if (/📌|来源|参考|出处/.test(head)) cls = 'sj-q-cite';
-      if (!cls) cls = QUOTE_KINDS[i % QUOTE_KINDS.length];
+      if (!cls) cls = 'sj-q-plain';        // 没图标的就是普通引用：淡灰
       if (!bq.className) bq.className = cls; else bq.classList.add(cls);
     });
   }
