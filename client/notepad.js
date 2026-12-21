@@ -244,7 +244,7 @@
     '.sj-search input{flex:1;border:0;outline:0;background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;}',
     '.sj-search input::placeholder{color:var(--sj-text-3);}',
     '.sj-list{flex:1 1 auto;overflow-y:auto;padding:4px 8px 12px;}',
-    '.sj-item{padding:9px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent;',
+    '.sj-item{padding:6px 9px;border-radius:9px;cursor:pointer;border:1px solid transparent;',
     'transition:background-color .13s,border-color .13s;margin-bottom:2px;}',
     '.sj-item:hover{background:var(--sj-surface);}',
     '.sj-item.sj-active{background:var(--sj-surface-2);border-color:var(--sj-border-2);}',
@@ -290,8 +290,9 @@
     '  border:1px solid color-mix(in srgb, currentColor 32%, transparent);white-space:nowrap;}',
     '.sj-btn.sj-shared{color:var(--sj-accent,#7c9cff);background:color-mix(in srgb, currentColor 14%, transparent);',
     '  border-color:color-mix(in srgb, currentColor 30%, transparent);}',
-    '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sj-text-3);margin-top:2px;}',
+    '.sj-item-meta{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--sj-text-3);margin-top:1px;line-height:1.35;}',
     '.sj-item-ex{font-size:11.5px;color:var(--sj-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;}',
+    // 条目不再显示正文摘要，但保留该类以防外部注入的旧样式引用（不再渲染）
     '.sj-list-tip{position:fixed;z-index:10005;max-width:300px;padding:7px 10px;border-radius:9px;background:var(--sj-bg-solid);',
     'color:var(--sj-text);border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);font-size:12.5px;line-height:1.55;',
     'pointer-events:none;opacity:0;transition:opacity .12s;word-break:break-word;}',
@@ -551,7 +552,7 @@
     '.sj-folder-new svg{width:13px;height:13px;}',
     '.sj-search{height:36px;}',
     '.sj-list{padding:2px 10px calc(24px + env(safe-area-inset-bottom));}',
-    '.sj-item{padding:11px;border-radius:12px;margin-bottom:4px;}',
+    '.sj-item{padding:8px 10px;border-radius:10px;margin-bottom:3px;}',
     '.sj-item-title{font-size:14px;}',
     '.sj-item-ex{font-size:12px;}',
     '.sj-empty{font-size:12.5px;}',
@@ -1366,12 +1367,12 @@
     });
   }
 
-  function itemHtml(n) {    return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" data-fid="' + esc(n.folderId || '') + '" draggable="true">' +
+  function itemHtml(n) {
+    return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" data-fid="' + esc(n.folderId || '') + '" draggable="true">' +
       '<div class="sj-item-head"><div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
       (n.folderId ? '<span class="sj-folder-tag" title="所属文件夹">' + esc(folderName(n.folderId)) + '</span>' : '') +
       (n.shareId ? '<span class="sj-share-tag">已分享</span>' : '') + '</div>' +
       '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span><span>' + (n.content || '').length + ' 字</span></div>' +
-      '<div class="sj-item-ex">' + esc(excerpt(n.content, 46) || '空笔记') + '</div>' +
       '</div>';
   }
 
