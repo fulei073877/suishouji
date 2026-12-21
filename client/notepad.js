@@ -373,14 +373,8 @@
     '.sj-folder[data-depth="2"]{margin-left:22px;}',
     '.sj-folder[data-depth="3"]{margin-left:33px;}',
     '.sj-folder[data-depth="4"]{margin-left:40px;}',
-    '.sj-new-folder-row{display:flex;align-items:center;gap:6px;margin-top:7px;}',
-    '.sj-new-folder-row > span{flex:0 0 auto;font-size:11.5px;color:var(--sj-text-3);}',
-    '.sj-new-folder-btn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;height:29px;padding:0 9px;',
     'border:1px solid var(--sj-border);border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);',
     'font-size:12px;font-family:inherit;cursor:pointer;text-align:left;}',
-    '.sj-new-folder-btn:hover{border-color:var(--sj-accent);}',
-    '.sj-new-folder-btn .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-    '.sj-new-folder-btn .ar{flex:0 0 auto;font-style:normal;font-size:10px;color:var(--sj-text-3);}',
     '.sj-fp-box{width:min(92vw,320px) !important;max-width:320px;}',
     '.sj-fp-search2{width:100%;box-sizing:border-box;height:32px;padding:0 10px;margin:6px 0 4px;border:1px solid var(--sj-border);',
     'border-radius:9px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
@@ -638,9 +632,6 @@
       '          <button class="sj-btn sj-primary sj-new" id="sj-new-btn">' + icon('plus', 16) + '新建笔记</button>',
       '          <button class="sj-btn sj-folder-new" id="sj-folder-new" title="新建文件夹，用来给笔记分类">' + icon('folder', 14) + '新建文件夹</button>',
       '        </div>',
-      '        <div class="sj-new-folder-row"><span>新建到</span>' +
-      '<button type="button" class="sj-new-folder-btn" id="sj-new-folder" title="新建的笔记放进哪个文件夹">' +
-      '<span class="nm">未分类</span><i class="ar">▾</i></button></div>',
       '        <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '      </div>',
       '      <div class="sj-list" id="sj-list"></div>',
@@ -1140,15 +1131,6 @@
     while (f && guard++ < 20) { names.unshift(f.name); f = f.parentId ? folderById(f.parentId) : null; }
     return names.join(' / ');
   }
-  /** 侧栏「新建到」按钮：显示当前选中的文件夹 */
-  function paintNewFolderBtn() {
-    var btn = document.getElementById('sj-new-folder');
-    if (!btn) return;
-    var fid = state.lastNewFid || '';
-    if (fid && !folderById(fid)) { fid = ''; state.lastNewFid = ''; }
-    btn.querySelector('.nm').textContent = fid ? folderName(fid) : '未分类';
-    btn.title = '新建的笔记放进：' + (fid ? folderPath(fid) : '未分类') + '（点击更换）';
-  }
   /** 按树序铺平（父在前、子紧随），供选择器使用 */
   function flatFolders() {
     var out = [];
@@ -1380,8 +1362,6 @@
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
-    var folderRow = document.querySelector('.sj-new-folder-row');
-    if (folderRow) folderRow.style.display = state.token ? '' : 'none';   // 未登录没有文件夹，这行没意义
     paintFolderPill();
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
@@ -1433,7 +1413,6 @@
       .filter(function (f) { return !f.parentId || !folderById(f.parentId); })
       .map(function (f) { return renderFolder(f, 0); }).join('');
 
-    paintNewFolderBtn();   // 侧栏「新建到」按钮上的文件夹名
 
     // 未分类笔记放在文件夹后面，整块作为一个投放区（拖到这里 = 移出文件夹）
     html += '<div class="sj-loose" data-fid="">' +
@@ -2759,21 +2738,13 @@
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
     $('#sj-new-btn').addEventListener('click', function () {
-      // 目标文件夹由侧栏「新建到」决定（点开是弹窗选，不占列表高度）
-      var fid = state.lastNewFid || '';
-      if (fid && !folderById(fid)) fid = '';
-      newNote(fid);
-    });
-
-    // 「新建到」：点按钮弹窗选文件夹
-    var newFolderBtn = document.getElementById('sj-new-folder');
-    if (newFolderBtn) newFolderBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (!state.token) return;
-      sjPickFolder({ title: '新建的笔记放进哪个文件夹', current: state.lastNewFid || '' }).then(function (fid) {
-        if (fid === null) return;
+      // 点「新建笔记」先弹窗选放哪个文件夹（没登录 / 还没建过文件夹就直接建，不挡路）
+      if (!state.token || !state.folders.length) return newNote('');
+      var cur = state.lastNewFid && folderById(state.lastNewFid) ? state.lastNewFid : '';
+      sjPickFolder({ title: '这篇笔记放进哪个文件夹', current: cur }).then(function (fid) {
+        if (fid === null) return;          // 取消就当没点
         state.lastNewFid = fid;
-        paintNewFolderBtn();
+        newNote(fid);
       });
     });
 
