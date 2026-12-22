@@ -1781,7 +1781,8 @@
     els['sj-count'].textContent = text.length + ' 字';
     paintFolderPill();
     // 有内容的笔记（= 已经保存过的文档）默认看预览；空白新笔记直接进编辑
-    setMode(text.trim() ? 'preview' : 'edit');
+    // 一篇没打开时也按预览算：否则欢迎页会套上「编辑态白纸」，底色和预览页对不上
+    setMode(!n ? 'preview' : (text.trim() ? 'preview' : 'edit'));
     paintShareState(n);
     // 一篇都没打开：标题、正文、工具栏都收起，只留一张引导卡
     var has = !!n;
