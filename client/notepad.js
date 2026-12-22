@@ -334,8 +334,41 @@
     /* 没打开笔记时的引导卡 */
     '.sj-blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 10px;}',
     '.sj-blank[hidden]{display:none;}',
-    '.sj-blank b{font-size:14px;font-weight:600;color:var(--sj-text-2);}',
-    '.sj-blank span{font-size:12.5px;color:var(--sj-text-3);}',
+    /* 登录后的欢迎页：问候 + 快捷键 + 最近编辑 */
+    '.sj-wel{align-items:stretch;justify-content:flex-start;gap:0;text-align:left;padding:26px 22px 18px;max-width:560px;',
+    'margin:0 auto;width:100%;box-sizing:border-box;}',
+    '.sj-wel-head{display:flex;align-items:center;gap:12px;}',
+    '.sj-wel-ava{width:44px;height:44px;flex:0 0 auto;border-radius:14px;display:flex;align-items:center;justify-content:center;',
+    'background:linear-gradient(135deg,rgba(124,156,255,.9),rgba(124,156,255,.55));color:#fff;font-size:18px;font-weight:600;}',
+    '.sj-wel-hi{font-size:15.5px;font-weight:600;color:var(--sj-text);line-height:1.4;}',
+    '.sj-wel-sub{margin-top:3px;font-size:12px;color:var(--sj-text-3);}',
+    '.sj-wel-acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}',
+    '.sj-wel-btn{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 13px;border-radius:9px;cursor:pointer;',
+    'border:1px solid var(--sj-border);background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;}',
+    '.sj-wel-btn:hover{border-color:rgba(124,156,255,.55);}',
+    '.sj-wel-btn.sj-wel-primary{background:rgba(124,156,255,.16);border-color:rgba(124,156,255,.44);color:var(--sj-text);font-weight:600;}',
+    '.sj-wel-primary:hover{background:rgba(124,156,255,.26);}',
+    '.sj-wel-recent{margin-top:22px;min-height:0;}',
+    '.sj-wel-recent[hidden]{display:none;}',
+    '.sj-wel-title{font-size:11.5px;color:var(--sj-text-3);letter-spacing:.4px;margin-bottom:7px;}',
+    '.sj-wel-list{display:flex;flex-direction:column;gap:2px;max-height:270px;overflow-y:auto;}',
+    '.sj-wel-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;cursor:pointer;border:0;',
+    'background:none;color:var(--sj-text);font-family:inherit;text-align:left;width:100%;}',
+    '.sj-wel-row:hover{background:var(--sj-surface-2);}',
+    '.sj-wel-row b{font-size:13px;font-weight:500;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sj-wel-row em{font-style:normal;font-size:11px;color:var(--sj-text-3);flex:0 0 auto;}',
+    '.sj-wel-row i{font-style:normal;font-size:10.5px;color:var(--sj-text-3);flex:0 0 auto;',
+    'border:1px solid var(--sj-border);border-radius:5px;padding:1px 5px;}',
+    '.sj-wel-tip{margin-top:auto;padding-top:18px;font-size:11.5px;color:var(--sj-text-3);}',
+    '.sj-wel .sj-blank-new{margin-top:0;}',
+    // 欢迎页上摆着「还没打开笔记」的标题框和一排禁用按钮太乱：整行收起，手机只留返回
+    '.sj-body.sj-no-note .sj-title-row{display:none;}',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row{display:flex;}',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row #sj-note-title,',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row .sj-seg,',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row #sj-save-btn,',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row #sj-share-btn,',
+    '.sj-body.sj-mv.sj-no-note .sj-title-row #sj-del-btn{display:none;}',
     '.sj-blank-new{margin-top:4px;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 14px;',
     'border:1px solid rgba(124,156,255,.45);border-radius:9px;background:rgba(124,156,255,.14);color:var(--sj-text);',
     'font-size:12.5px;font-family:inherit;cursor:pointer;}',
@@ -812,10 +845,23 @@
       '        <button class="sj-tool" data-act="clear" title="清除样式（先选中文字）">' + icon('eraser', 17) + '</button>',
       '      </div>',
       '      <div class="sj-edit-wrap">',
-      '        <div class="sj-blank" id="sj-blank" hidden>',
-      '          <b>还没打开笔记</b>',
-      '          <span>从左边挑一篇，或者新建一篇开始写</span>',
-      '          <button type="button" class="sj-blank-new" id="sj-blank-new">' + icon('plus', 15) + '新建笔记</button>',
+      '        <div class="sj-blank sj-wel" id="sj-blank" hidden>',
+      '          <div class="sj-wel-head">',
+      '            <div class="sj-wel-ava" id="sj-wel-ava">拾</div>',
+      '            <div class="sj-wel-hi-wrap">',
+      '              <div class="sj-wel-hi" id="sj-wel-hi">欢迎回来</div>',
+      '              <div class="sj-wel-sub" id="sj-wel-sub">拾光随手记 · 挑一篇继续，或者新建一篇</div>',
+      '            </div>',
+      '          </div>',
+      '          <div class="sj-wel-acts">',
+      '            <button type="button" class="sj-wel-btn sj-wel-primary" id="sj-blank-new">' + icon('plus', 15) + '新建笔记</button>',
+      '            <button type="button" class="sj-wel-btn" id="sj-wel-folder">' + icon('folder', 15) + '新建文件夹</button>',
+      '          </div>',
+      '          <div class="sj-wel-recent" id="sj-wel-recent" hidden>',
+      '            <div class="sj-wel-title">最近编辑</div>',
+      '            <div class="sj-wel-list" id="sj-wel-list"></div>',
+      '          </div>',
+      '          <div class="sj-wel-tip" id="sj-wel-tip">左边列表里选一篇也可以</div>',
       '        </div>',
       '        <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
       '        <div id="sj-note-preview" hidden></div>',
@@ -1596,6 +1642,7 @@
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
     paintFolderPill();
+    if (!state.currentId && els['sj-blank']) renderWelcome();   // 欢迎页统计跟着列表更新
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
       if (!q) return true;
@@ -1751,9 +1798,48 @@
       els['sj-note-preview'].hidden = true;
       els['sj-toolbar'].style.display = 'none';
     }
-    if (els['sj-blank']) els['sj-blank'].hidden = has;
+    if (els['sj-blank']) {
+      els['sj-blank'].hidden = has;
+      if (!has) renderWelcome();
+    }
     // 没打开笔记就别显示「编辑中」，不然像已经在一篇空白笔记里
     if (els['sj-body']) els['sj-body'].classList.toggle('sj-no-note', !has);
+  }
+
+  // 欢迎页：问候 + 数据概况 + 最近编辑（登录后默认停在这里）
+  function renderWelcome() {
+    var hi = document.getElementById('sj-wel-hi');
+    var sub = document.getElementById('sj-wel-sub');
+    var ava = document.getElementById('sj-wel-ava');
+    var wrap = document.getElementById('sj-wel-recent');
+    var list = document.getElementById('sj-wel-list');
+    if (!hi || !sub) return;
+    var name = state.displayName || '';
+    var g = typeof greeting === 'function' ? greeting() : '你好';
+    hi.textContent = name ? g + '，' + name : g;
+    if (ava) ava.textContent = (name || '拾').slice(0, 1);
+    var noteCount = state.notes.length;
+    var folders = (state.folders || []).length;
+    var mob = isMobile();
+    sub.textContent = noteCount
+      ? '共 ' + noteCount + ' 篇笔记' + (folders ? ' · ' + folders + ' 个文件夹' : '') + (mob ? '' : ' · 挑一篇继续，或新建一篇')
+      : '还没有笔记，点下面新建第一篇';
+    var tip = document.getElementById('sj-wel-tip');
+    if (tip) tip.textContent = mob ? '点左上角返回，可以看笔记列表' : '左边列表里选一篇也可以';
+    if (!wrap || !list) return;
+    var recent = state.notes.slice()
+      .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); })
+      .slice(0, 6);
+    if (!recent.length) { wrap.hidden = true; list.innerHTML = ''; return; }
+    wrap.hidden = false;
+    list.innerHTML = recent.map(function (n) {
+      var fid = n.folderId || '';
+      return '<button type="button" class="sj-wel-row" data-wel-id="' + esc(n.id) + '">' +
+        '<b>' + esc(n.title || '未命名笔记') + '</b>' +
+        (fid ? '<i>' + esc(folderName(fid) || '文件夹') + '</i>' : '') +
+        '<em>' + esc(fmtTime(n.updatedAt)) + '</em>' +
+        '</button>';
+    }).join('');
   }
 
   // 这篇有没有分享出去：按钮高亮 + 提示文字
@@ -3267,7 +3353,9 @@
     if (!state.token) return Promise.resolve();
     return api('/settings').then(function (s) {
       state.settings = s;
+      if (s.currentUser && !state.user) state.user = s.currentUser;   // 只有 token 时把账号名补回来
       setUserLabel(s.displayName || '');
+      if (!state.currentId) renderWelcome();     // 欢迎页的称呼跟着资料走
     }).catch(function () {});
   }
 
@@ -3446,6 +3534,13 @@
     }
     $('#sj-new-btn').addEventListener('click', startNewNote);
     if ($('#sj-blank-new')) $('#sj-blank-new').addEventListener('click', startNewNote);
+    if ($('#sj-wel-folder')) $('#sj-wel-folder').addEventListener('click', function () { createFolder(''); });
+    if ($('#sj-wel-recent')) $('#sj-wel-recent').addEventListener('click', function (e) {
+      var row = e.target.closest('[data-wel-id]');
+      if (!row) return;
+      var id = row.getAttribute('data-wel-id');
+      if (id) selectNote(id);
+    });
 
     els['sj-search'].addEventListener('input', function (e) {
       state.query = e.target.value;
@@ -4142,14 +4237,18 @@
           els['sj-toggle-side'].title = '展开笔记列表';
         }
       } catch (e) {}
-      if (state.user && state.token) {
+      // 只要 token 还在就算已登录：以前这里还要求 state.user 也在，
+      // 结果换端/清过一半缓存时名字和设置都拉不回来，欢迎页的称呼就空了
+      if (state.token) {
         setAuthedUI(true);
         setUserLabel();
         loadProfile();
       } else {
         els['sj-user-label'].textContent = '本地保存 · 未登录';
       }
-      setView(isMobile() ? 'list' : 'detail');
+      // 登录后先落在欢迎页：手机也进详情区（左上角返回就是笔记列表），
+      // 不然手机一进来只有列表，那个欢迎界面永远看不到
+      setView('detail');
       updateStatus('就绪');
       // 给外层入口页（手机 app 的 /m）一个「已经装好了」的信号
       try { window.SJ_READY = true; } catch (e) {}
