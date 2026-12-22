@@ -66,10 +66,11 @@
   .article p{margin:.7em 0}
   .article ul,.article ol{padding-left:1.4em;margin:.7em 0}
   .article li{margin:.25em 0}
-  .article blockquote{position:relative;margin:1em 0;padding:8px 14px 8px 16px;border-radius:0 10px 10px 0;
+  .article blockquote{position:relative;margin:1em 0;padding:8px 14px 8px 16px;border-radius:10px;
     color:var(--sub);background:rgba(76,141,255,.07)}
-  .article blockquote::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
-    border-radius:0;background:var(--link)}
+  /* 竖线做成两头圆的小胶囊：从底色块里上下各缩进 5px，跟笔记里一致 */
+  .article blockquote::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:4px;
+    border-radius:999px;background:var(--link)}
   /* 引用块按内容上色，跟笔记里一致 */
   .article blockquote.sj-q-tip::before{background:#4c8dff}
   .article blockquote.sj-q-func::before{background:#a855f7}
