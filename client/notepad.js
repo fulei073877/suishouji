@@ -205,7 +205,7 @@
     /* 独立版：整页就是程序 */
     '#sj-note-root.sj-standalone #sj-note-fab,',
     '#sj-note-root.sj-standalone #sj-note-mask{display:none !important;}',
-    '#sj-note-root.sj-standalone #sj-note-panel{width:100vw;height:100vh;max-height:none;left:0;top:0;',
+    '#sj-note-root.sj-standalone #sj-note-panel{width:100vw;height:100vh;height:100dvh;max-height:none;left:0;top:0;',
     'transform:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}',
     '#sj-note-root.sj-standalone #sj-note-panel.sj-in{transform:none;}',
     '#sj-note-root.sj-standalone #sj-note-panel .sj-head{border-radius:0;}',
@@ -247,7 +247,9 @@
     'border:1px solid var(--sj-border);color:var(--sj-text-3);}',
     '.sj-search input{flex:1;border:0;outline:0;background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;}',
     '.sj-search input::placeholder{color:var(--sj-text-3);}',
-    '.sj-list{flex:1 1 auto;overflow-y:auto;padding:4px 8px 12px;}',
+    // 滚动容器统一加固：iOS 惯性、明确允许纵向手势、滚到头不带动整页
+    '.sj-list{flex:1 1 auto;overflow-y:auto;padding:4px 8px 12px;',
+    '-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;}',
     '.sj-item{padding:6px 9px;border-radius:9px;cursor:pointer;border:1px solid transparent;',
     'transition:background-color .13s,border-color .13s;margin-bottom:2px;}',
     '.sj-item:hover{background:var(--sj-surface);}',
@@ -351,7 +353,8 @@
     '.sj-wel-recent{margin-top:22px;min-height:0;}',
     '.sj-wel-recent[hidden]{display:none;}',
     '.sj-wel-title{font-size:11.5px;color:var(--sj-text-3);letter-spacing:.4px;margin-bottom:7px;}',
-    '.sj-wel-list{display:flex;flex-direction:column;gap:2px;max-height:270px;overflow-y:auto;}',
+    '.sj-wel-list{display:flex;flex-direction:column;gap:2px;max-height:270px;overflow-y:auto;',
+    '-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;}',
     '.sj-wel-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;cursor:pointer;border:0;',
     'background:none;color:var(--sj-text);font-family:inherit;text-align:left;width:100%;}',
     '.sj-wel-row:hover{background:var(--sj-surface-2);}',
@@ -465,7 +468,8 @@
     '#sj-note-input{flex:1;width:100%;resize:none;border:0;outline:0;background:none;color:var(--sj-text);',
     'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:13.5px;line-height:1.75;padding:6px 0;}',
     '#sj-note-input::placeholder{color:var(--sj-text-3);font-family:inherit;}',
-    '#sj-note-preview{flex:1;overflow-y:auto;padding:6px 4px 30px;font-size:14px;line-height:1.8;}',
+    '#sj-note-preview{flex:1;overflow-y:auto;padding:6px 4px 30px;font-size:14px;line-height:1.8;',
+    '-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;}',
     '#sj-note-preview .sj-task{list-style:none;margin-left:-1.15em;}',
     '#sj-note-preview .sj-task input{margin-right:7px;vertical-align:middle;accent-color:var(--sj-accent);}',
     '#sj-note-preview[hidden],#sj-note-input[hidden]{display:none;}',
@@ -691,7 +695,7 @@
     /* 移动端：列表页 → 详情页（整页切换，不再用窄抽屉） */
     '@media (max-width:760px){',
     '#sj-note-fab{width:60px;height:60px;}#sj-note-fab .sj-fab-icon{width:46px;height:46px;}',
-    '#sj-note-panel{width:100vw;height:100vh;max-height:100vh;border-radius:0;left:0;top:0;transform:none;}',
+    '#sj-note-panel{width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border-radius:0;left:0;top:0;transform:none;}',
     '#sj-note-panel.sj-in{transform:none;}',
     '.sj-body{position:relative;overflow:hidden;}',
 
@@ -1625,7 +1629,7 @@
   }
 
   function itemHtml(n) {
-    return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" data-fid="' + esc(n.folderId || '') + '" draggable="true">' +
+    return '<div class="sj-item' + (n.id === state.currentId ? ' sj-active' : '') + '" data-id="' + n.id + '" data-fid="' + esc(n.folderId || '') + '" draggable="' + (NATIVE_DRAG ? 'true' : 'false') + '">' +
       '<div class="sj-item-head"><div class="sj-item-title">' + esc(n.title || '未命名笔记') + '</div>' +
       (n.folderId ? '<span class="sj-folder-tag" title="所属文件夹">' + esc(folderName(n.folderId)) + '</span>' : '') + '</div>' +
       '<div class="sj-item-meta"><span>' + esc(fmtTime(n.updatedAt)) + '</span>' +
@@ -1677,7 +1681,7 @@
         if (!body) body = '<div class="sj-folder-empty">空文件夹，把笔记拖进来</div>';
       }
       return '<div class="sj-folder' + (collapsed ? ' sj-collapsed' : '') + '" data-fid="' + f.id + '" data-depth="' + depth + '">' +
-        '<div class="sj-folder-head" data-fid="' + f.id + '" draggable="true" title="' + esc(f.name) + '（拖动排序，拖笔记到这里可移入，右键更多）">' +
+        '<div class="sj-folder-head" data-fid="' + f.id + '" draggable="' + (NATIVE_DRAG ? 'true' : 'false') + '" title="' + esc(f.name) + '（拖动排序，拖笔记到这里可移入，右键更多）">' +
           '<span class="sj-folder-arrow">' + (collapsed ? '▸' : '▾') + '</span>' +
           '<span class="sj-folder-icon">' + icon('folder', 14) + '</span>' +
           '<span class="sj-folder-name">' + esc(f.name) + '</span>' +
@@ -1895,6 +1899,9 @@
   var MD_LS = 'sj_note_mode';
   var SIDE_LS = 'sj_side_hidden';
   // 全部 emoji，按 Unicode 分类（共 1763 个；肤色变体与 ZWJ 组合已剔除）
+  // 有鼠标（能 hover）才挂原生 draggable；纯触屏交给长按那套逻辑，免得系统拖动抢手势
+  var NATIVE_DRAG = !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+
   var EMOJI_CATS = [
     ['办公', ['📌','📍','📎','🖇️','📏','📐','✂️','🖊️','🖋️','✏️','🖌️','🖍️','📝','✒️','📄','📃','📑','📋','📊','📈','📉','🗒️','🗓️','📅','📆','🗂️','🗃️','🗄️','🗑️','📇','📁','📂','📦','📫','📮','🗳️','✉️','📧','📨','📩','📤','📥','💾','💿','📀','🖥️','💻','⌨️','🖱️','🖨️','📱','☎️','📞','📠','🧮','🔖','🏷️','🔑','🗝️','🔒','🔓','🔔','🔕','📢','📣','🔊','🔍','🔎','💡','🔦','⏰','⏱️','⏲️','⌛','⏳','⌚','🧭','🎯','🚀','🛠️','🔧','🔨','⚙️','🧰','🧲','💼','🧾','💹','💰','🏆','⭐','✅','❌','⚠️','❗','❓','ℹ️','🔗','🆗','🆕','🆒','🔝','▶️','⏸️','⏹️','⏺️','🔄','🔁','📶','🔋','🔌','🧷','🧵']],  // 113
     ['表情', ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','🫠','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🫢','🫣','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','🫨','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳','🥺','🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙈','🙉','🙊','💌','💘','💝','💖','💗','💓','💞','💕','💟','❣️','💔','❤️','🩷','🧡','💛','💚','💙','🩵','💜','🤎','🖤','🩶','🤍','💋','💯','💢','💥','💫','💦','💨','🕳️','💬','🗨️','🗯️','💭','💤']],  // 160
