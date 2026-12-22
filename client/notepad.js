@@ -372,7 +372,9 @@
     '#sj-pop .sj-pk-ok{flex:0 0 auto;padding:6px 10px;border:0;border-radius:7px;background:var(--sj-accent);color:#fff;',
     'font-size:12.5px;font-family:inherit;cursor:pointer;}',
     '#sj-pop .sj-pk-ok:hover{filter:brightness(1.06);}',
-    '#sj-pop .sj-pk-sample{padding:3px 8px;border-radius:5px;font-size:12.5px;background:var(--sj-surface-2);}',
+    '#sj-pop .sj-pk-top{justify-content:center;padding:0 0 1px;}',
+    '#sj-pop .sj-pk-sample{padding:4px 12px;border-radius:6px;font-size:13px;font-weight:600;',
+    'background:var(--sj-surface-2);text-align:center;}',
     '#sj-pop .sj-symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:232px;overflow-y:auto;}',
     '#sj-pop .sj-symbol-grid button{font-size:16px;line-height:1;padding:6px 0;border:0;background:none;border-radius:6px;',
     'cursor:pointer;color:var(--sj-text);}',
@@ -1945,6 +1947,7 @@
     var isBg = kind === 'bg';
     // 只保留取色器本体：饱和度方块 + 色相条 + 色值 + 预览 + 确定
     var html = '<div class="sj-pk" data-kind="' + kind + '">' +
+      '<div class="sj-pk-row sj-pk-top"><span class="sj-pk-sample">' + (isBg ? '底纹效果预览' : '文字颜色预览') + '</span></div>' +
       '<div class="sj-pk-sv"><i class="sj-pk-c"></i></div>' +
       '<div class="sj-pk-hue"><i class="sj-pk-h"></i></div>' +
       '<div class="sj-pk-row">' +
@@ -1952,7 +1955,6 @@
       '<input class="sj-pk-hex" type="text" maxlength="7" spellcheck="false" value="' + (isBg ? '#fff3bf' : '#e5484d') + '">' +
       '<button type="button" class="sj-pk-ok">用这个颜色</button>' +
       '</div>' +
-      '<div class="sj-pk-row"><span class="sj-pk-sample">' + (isBg ? '底纹效果预览' : '文字颜色预览') + '</span></div>' +
       '</div>';
     openPop(html, anchor, 300);
     wirePicker(kind);
