@@ -66,6 +66,7 @@
     foldersReady: false,     // 服务器上的文件夹是否已经拿到过
     folderReq: null,
     notesReq: null,          // 在途的「拉笔记列表」请求，防止首屏并发拉两次
+    foldInit: false,         // 首屏/登录后是否已按「全部收起」初始化过折叠状态
     currentId: null,
     token: LSX.getItem(LS.token) || '',
     user: LSX.getItem(LS.user) || '',
@@ -1260,6 +1261,11 @@
     state.folderReq = api('/folders').then(function (d) {
       state.folders = sortFolders(d.folders || []);
       state.foldersReady = true;
+      // 打开/登录进来默认全部收起：把这一层的所有文件夹都记成折叠
+      if (!state.foldInit) {
+        state.foldInit = true;
+        writeFold(state.folders.map(function (f) { return f.id; }));
+      }
       writeFolderCache(state.folders);
       return state.folders;
     }).catch(function () { return state.folders; }).then(function (list) {
@@ -2606,7 +2612,7 @@
 
   // 登录后：先把本地草稿推到服务器，再拉服务器列表
   function afterLogin() {
-    try { LSX.removeItem(LS.fold); } catch (e) {}    // 登录进来展开全部文件夹
+    state.foldInit = false;      // 登录进来重新按「全部收起」初始化一次
     var locals = readLocalNotes().filter(function (n) {
       return String(n.id).indexOf('local_') === 0 && (n.content || n.title);
     });
@@ -3506,8 +3512,16 @@
   /* ================= 启动 ================= */
   function init() {
     try {
-      // 折叠状态只在当前这一屏有效：刷新页面 / 重新登录进来一律全部展开
-      try { LSX.removeItem(LS.fold); } catch (e) {}
+      // 折叠状态只在当前这一屏有效：刷新页面 / 重新登录进来一律全部收起
+      state.foldInit = false;
+      try {
+        // 先从缓存里拿到的那批文件夹也一起收起，免得首屏先铺开再收起来闪一下
+        if (state.token && state.folders.length) {
+          writeFold(state.folders.map(function (f) { return f.id; }));
+        } else {
+          LSX.removeItem(LS.fold);
+        }
+      } catch (e) {}
       state.mode = 'edit';   // 具体看哪条由 paintEditor 决定：有内容即预览，空白即编辑
       injectStyle();
       buildDOM();
