@@ -357,7 +357,8 @@
         md.renderer.rules.fence = function (tokens, idx, options, env, self) {
           var info = String((tokens[idx] && tokens[idx].info) || '').trim().toLowerCase();
           var lang = info.split(/\s+/)[0];
-          if (lang === 'web' || lang === 'html' || lang === 'html-preview' || lang === 'htmlpreview') {
+          // 只有 ```web 才会渲染成网页；```html 当普通代码看，避免贴一段源码就被渲染成界面
+          if (lang === 'web') {
             return webFrameHtml(tokens[idx].content);
           }
           return defaultFence ? defaultFence(tokens, idx, options, env, self)
