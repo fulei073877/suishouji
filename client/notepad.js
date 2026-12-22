@@ -59,7 +59,7 @@
   })();
 
   var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order',
-    fold: 'sj_note_folders', folders: 'sj_note_folder_list', colors: 'sj_note_colors' };
+    fold: 'sj_note_folders', folders: 'sj_note_folder_list' };
   var dragState = { id: null, fid: null, folderTarget: null, noteTarget: null, justDragged: false };
   var state = {
     notes: [],
@@ -356,12 +356,6 @@
     '#sj-pop .sj-hd-list button[data-h="2"]{font-size:15px;font-weight:600;}',
     '#sj-pop .sj-hd-list button[data-h="3"]{font-size:13.5px;font-weight:600;}',
     '#sj-pop .sj-hd-list button[data-h="0"]{font-size:12.5px;color:var(--sj-text-2);}',
-    '#sj-pop .sj-swatch-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 2px;}',
-    '#sj-pop .sj-swatch-lab{width:52px;font-size:11.5px;color:var(--sj-text-3);flex:0 0 auto;}',
-    '#sj-pop .sj-swatch{width:26px;height:26px;border-radius:7px;border:1px solid var(--sj-border);cursor:pointer;',
-    'font-size:13px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;font-family:inherit;}',
-    '#sj-pop .sj-swatch:hover{filter:brightness(1.06);transform:translateY(-1px);}',
-    '#sj-pop .sj-swatch-clear{width:auto;padding:0 8px;font-size:11.5px;color:var(--sj-text-2);background:var(--sj-surface-2);}',
     '#sj-pop .sj-pk{display:flex;flex-direction:column;gap:7px;margin:6px 2px 2px;padding-top:7px;border-top:1px solid var(--sj-border);}',
     '#sj-pop .sj-pk-sv{position:relative;height:88px;border-radius:8px;cursor:crosshair;touch-action:none;}',
     '#sj-pop .sj-pk-sv .sj-pk-c{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;',
@@ -1909,62 +1903,7 @@
     onInputChange();
   }
 
-  // 清掉选中范围（没选中就是整行）里的字色 / 底纹 / 下划线标记
-  function stripInlineMark(kind) {
-    var el = ta(), v = el.value, s = el.selectionStart, e = el.selectionEnd;
-    if (s === e) {
-      s = v.lastIndexOf('\n', s - 1) + 1;
-      e = v.indexOf('\n', s);
-      if (e < 0) e = v.length;
-    }
-    var seg = v.slice(s, e);
-    var out = seg
-      .replace(/\{fg:[^{}]{2,40}\}/g, '').replace(/\{\/fg\}/g, '')
-      .replace(/\{bg:[^{}]{2,40}\}/g, '').replace(/\{\/bg\}/g, '');
-    if (kind === 'u') out = out.replace(/\+\+/g, '');
-    if (out === seg) return toast('这里没有可清除的' + (kind === 'bg' ? '底纹' : kind === 'u' ? '下划线' : '字色') + '标记');
-    el.value = v.slice(0, s) + out + v.slice(e);
-    el.selectionStart = el.selectionEnd = s + out.length;
-    el.focus();
-    onInputChange();
-  }
-
-  // 文字颜色 / 底纹的色板（12 色字色、9 色底纹），另给自定义取色和最近使用
-  var FGS = [
-    ['#e5484d', '红'], ['#f76808', '橙'], ['#f5a524', '琥珀'], ['#b8860b', '金黄'],
-    ['#22a06b', '绿'], ['#14b8a6', '青'], ['#3b82f6', '蓝'], ['#2563eb', '深蓝'],
-    ['#6366f1', '靛蓝'], ['#a855f7', '紫'], ['#d6409f', '玫红'], ['#8b93a5', '灰']
-  ];
-  var BGS = [
-    ['#fff3bf', '米黄'], ['#ffe8cc', '浅橙'], ['#ffe3e3', '浅红'], ['#ffdeeb', '浅粉'],
-    ['#d3f9d8', '浅绿'], ['#c3fae8', '浅青'], ['#d0ebff', '浅蓝'], ['#e5dbff', '浅紫'],
-    ['#eceef3', '浅灰']
-  ];
-
-  // 最近用过的颜色：每种最多留 8 个，存在本机
-  function readColorHist() {
-    try { return JSON.parse(LSX.getItem(LS.colors) || '{}') || {}; } catch (e) { return {}; }
-  }
-  function pushColorHist(kind, color) {
-    try {
-      var h = readColorHist();
-      var arr = (h[kind] || []).filter(function (c) { return c !== color; });
-      arr.unshift(color);
-      h[kind] = arr.slice(0, 8);
-      LSX.setItem(LS.colors, JSON.stringify(h));
-    } catch (e) {}
-  }
-
-  // 把颜色套到选中的字上，并记进「最近」
-  function applyPickedColor(kind, color) {
-    color = String(color || '').trim();
-    if (!COLOR_OK.test(color) || /[;'"]/.test(color)) return toast('这个颜色值不能用');
-    if (kind === 'bg') wrapSelection('{bg:' + color + '}', '{/bg}', '文字');
-    else wrapSelection('{fg:' + color + '}', '{/fg}', '文字');
-    pushColorHist(kind, color);
-  }
-
-  /* ---- 颜色换算（给内置取色器用） ---- */
+  /* ---- 颜色换算（内置取色器用） ---- */
   function hexToRgb(hex) {
     var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
     if (!m) return null;
@@ -1994,25 +1933,18 @@
     return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
   }
 
+  // 把取到的颜色套到选中的字上
+  function applyPickedColor(kind, color) {
+    color = String(color || '').trim();
+    if (!COLOR_OK.test(color) || /[;'"]/.test(color)) return toast('这个颜色值不能用');
+    if (kind === 'bg') wrapSelection('{bg:' + color + '}', '{/bg}', '文字');
+    else wrapSelection('{fg:' + color + '}', '{/fg}', '文字');
+  }
+
   function openColorPop(anchor, kind) {
     var isBg = kind === 'bg';
-    var attr = isBg ? 'bgc' : 'fgc';
-    var list = isBg ? BGS : FGS;
-    function swatch(c, title) {
-      return '<button type="button" class="sj-swatch" data-' + attr + '="' + c + '" title="' + (title || c) + '"' +
-        ' style="' + (isBg ? 'background:' + c : 'color:' + c + ';background:var(--sj-surface-2)') + '">A</button>';
-    }
-    var html = '<div class="sj-swatch-row"><span class="sj-swatch-lab">' + (isBg ? '底纹' : '字色') + '</span>' +
-      list.map(function (c) { return swatch(c[0], c[1]); }).join('') + '</div>';
-
-    var hist = readColorHist()[kind] || [];
-    if (hist.length) {
-      html += '<div class="sj-swatch-row"><span class="sj-swatch-lab">最近</span>' +
-        hist.map(function (c) { return swatch(c, '最近用过的 ' + c); }).join('') + '</div>';
-    }
-
-    // 内置取色器：上面方块拖饱和度/明度，下面横条拖色相，右下直接填色值
-    html += '<div class="sj-pk" data-kind="' + kind + '">' +
+    // 只保留取色器本体：饱和度方块 + 色相条 + 色值 + 预览 + 确定
+    var html = '<div class="sj-pk" data-kind="' + kind + '">' +
       '<div class="sj-pk-sv"><i class="sj-pk-c"></i></div>' +
       '<div class="sj-pk-hue"><i class="sj-pk-h"></i></div>' +
       '<div class="sj-pk-row">' +
@@ -2021,11 +1953,7 @@
       '<button type="button" class="sj-pk-ok">用这个颜色</button>' +
       '</div>' +
       '<div class="sj-pk-row"><span class="sj-pk-sample">' + (isBg ? '底纹效果预览' : '文字颜色预览') + '</span></div>' +
-      '</div>' +
-      '<div class="sj-swatch-row"><span class="sj-swatch-lab"></span>' +
-      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + attr + '="">' +
-      (isBg ? '清除底纹' : '恢复默认色') + '</button></div>';
-
+      '</div>';
     openPop(html, anchor, 300);
     wirePicker(kind);
   }
@@ -2218,7 +2146,10 @@
       .replace(/^\s{0,3}#{1,6}\s+/gm, '')
       .replace(/^\s{0,3}>\s?/gm, '')
       .replace(/^\s{0,3}[-*+]\s+/gm, '')
-      .replace(/\*\*/g, '');
+      .replace(/\*\*/g, '')
+      .replace(/\{fg:[^{}]{2,40}\}|\{\/fg\}/g, '')     // 字色
+      .replace(/\{bg:[^{}]{2,40}\}|\{\/bg\}/g, '')     // 底纹
+      .replace(/\+\+/g, '');                              // 下划线
     if (clean === sel) return toast('这段文字本来就没有样式');
     el.value = el.value.slice(0, s) + clean + el.value.slice(e);
     el.selectionStart = s;
@@ -3780,15 +3711,6 @@
     var hdBtn = $('#sj-hd-btn');
     if (hdBtn) hdBtn.addEventListener('click', function (e) { e.stopPropagation(); openHeadingPop(hdBtn); });
 
-    // 系统取色器选完色，直接套用（有的浏览器只在关闭取色器时才触发 change）
-    els['sj-pop'].addEventListener('change', function (e) {
-      var inp = e.target;
-      if (!inp || !inp.classList || !inp.classList.contains('sj-color-input')) return;
-      var kind = inp.getAttribute('data-kind') === 'bg' ? 'bg' : 'fg';
-      closePop();
-      applyPickedColor(kind, inp.value);
-    });
-
     els['sj-pop'].addEventListener('click', function (e) {
       var em = e.target.closest('[data-emoji]');
       if (em) {
@@ -3802,31 +3724,6 @@
         var lv = hd.getAttribute('data-h');
         if (lv === '0') stripHeading();
         else prefixLine(new Array(Number(lv) + 1).join('#') + ' ');
-        return;
-      }
-      if (e.target.closest('[data-fgc-custom]') || e.target.closest('[data-bgc-custom]')) {
-        var isBgCustom = !!e.target.closest('[data-bgc-custom]');
-        var inp = els['sj-pop'].querySelector('.sj-color-input');
-        var picked = inp ? inp.value : '';
-        if (!picked) return toast('先点左边的取色方块挑个颜色');
-        closePop();
-        applyPickedColor(isBgCustom ? 'bg' : 'fg', picked);
-        return;
-      }
-      var fgc = e.target.closest('[data-fgc]');
-      if (fgc) {
-        closePop();
-        var col = fgc.getAttribute('data-fgc');
-        if (col) { applyPickedColor('fg', col); }
-        else stripInlineMark('fg');                        // 恢复默认色：清掉标记
-        return;
-      }
-      var bgc = e.target.closest('[data-bgc]');
-      if (bgc) {
-        closePop();
-        var bcol = bgc.getAttribute('data-bgc');
-        if (bcol) applyPickedColor('bg', bcol);
-        else stripInlineMark('bg');
         return;
       }
       var sy = e.target.closest('[data-symbol]');
