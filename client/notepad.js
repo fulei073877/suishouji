@@ -329,7 +329,8 @@
     // 手机上直接滑 textarea 内部经常被系统手势吃掉，看着就是「编辑区滑不动」
     '.sj-body.sj-editing .sj-edit-wrap{display:block;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;',
     '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}',
-    '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:100%;overflow:hidden;}',
+    '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:100%;overflow:hidden;',
+    'touch-action:pan-y;-webkit-user-select:text;}',
     '.sj-body.sj-editing .sj-edit-wrap{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:12px;',
     'padding:8px 14px 6px;box-shadow:0 2px 12px rgba(16,22,45,.07);margin-bottom:2px;}',
     '.sj-body.sj-editing #sj-note-title{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:9px;',
@@ -2318,6 +2319,51 @@
   }
 
   // 电脑端：表情网格支持按住拖动滚动（很多人不会用滚轮在弹层里滑）
+  // 触屏兜底：手指在某块内容上上下拖时，如果浏览器根本没滚（Windows 触屏里
+  // textarea、部分 WebView 会把这一下手势当成挪光标/选字），就由脚本自己滚。
+  // 判断很保守：竖直为主、不是长按之后才动、而且浏览器的 scrollTop 一直没变，才接管。
+  function wireTouchFallback(scroller, target) {
+    if (!scroller || scroller._tfWired) return;
+    scroller._tfWired = true;
+    var el = target || scroller;
+    var sy = 0, sx = 0, startTop = 0, startAt = 0, active = false, decided = false, manual = false;
+    el.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      active = true; decided = false; manual = false;
+      sy = e.touches[0].clientY; sx = e.touches[0].clientX;
+      startTop = scroller.scrollTop;
+      startAt = Date.now();
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (!active || e.touches.length !== 1) return;
+      var dy = e.touches[0].clientY - sy;
+      var dx = e.touches[0].clientX - sx;
+      if (!decided) {
+        if (Math.abs(dy) < 8) return;
+        decided = true;
+        // 横向为主、长按超过 350ms 才移动（在选字）、浏览器自己已经滚了 → 都不接管
+        if (Math.abs(dx) > Math.abs(dy) || Date.now() - startAt > 350 ||
+            Math.abs(scroller.scrollTop - startTop) > 0) { active = false; return; }
+        manual = scroller.scrollHeight > scroller.clientHeight + 2;
+      }
+      if (!manual) return;
+      e.preventDefault();
+      scroller.scrollTop = startTop - dy;
+    }, { passive: false });
+    function end() { active = false; decided = false; manual = false; }
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+  }
+
+  function wireTouchScroll() {
+    var ta = els['sj-note-input'];
+    if (ta && ta.parentElement) wireTouchFallback(ta.parentElement, ta);   // 编辑区
+    var pv = els['sj-note-preview'];
+    if (pv) wireTouchFallback(pv, pv);                                      // 阅读区
+    var wl = document.getElementById('sj-wel-list');
+    if (wl) wireTouchFallback(wl, wl);                                      // 欢迎页最近编辑
+  }
+
   function wireEmojiDrag() {
     var pop = els['sj-pop'];
     if (!pop || pop._dragWired) return;
@@ -4086,6 +4132,7 @@
     var hdBtn = $('#sj-hd-btn');
     if (hdBtn) hdBtn.addEventListener('click', function (e) { e.stopPropagation(); openHeadingPop(hdBtn); });
 
+    wireTouchScroll();
     wireEmojiDrag();
     els['sj-pop'].addEventListener('click', function (e) {
       var em = e.target.closest('[data-emoji]');
