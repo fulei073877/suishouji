@@ -1288,6 +1288,23 @@
     }, Promise.resolve());
   }
 
+  /** 把文件夹挂到别的文件夹下（parentId 为空 = 提到顶层），跨层级拖动松手时调用 */
+  function moveFolderTo(fid, parentId) {
+    var f = folderById(fid);
+    if (!f) return;
+    parentId = parentId || '';
+    if ((f.parentId || '') === parentId) return;
+    api('/folders/' + fid, { method: 'PUT', body: { parentId: parentId } }).then(function (d) {
+      var saved = (d && d.folder) || {};
+      f.parentId = saved.parentId || '';
+      writeFolderCache(state.folders);
+      return loadFolders();
+    }).then(function () {
+      renderList();
+      toast(parentId ? '已移到「' + folderName(parentId) + '」里' : '已移到顶层');
+    }).catch(function (e) { toast(e.message || '移动失败'); });
+  }
+
   function createFolder(parentId) {
     if (parentId && typeof parentId !== 'string') parentId = '';   // 兜底：事件对象之类的一律当顶层
     if (!state.token) return toast('登录后才能建文件夹');
@@ -2940,11 +2957,32 @@
         try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
         var dragF = els['sj-list'].querySelector('.sj-folder.sj-dragging');
         var overF = e.target.closest ? e.target.closest('.sj-folder') : null;
-        if (!dragF || !overF || overF === dragF) return;
-        if (overF.parentNode !== dragF.parentNode) return;   // 只管同级排序，别把 DOM 拖成伪嵌套
-        var rf = overF.getBoundingClientRect();
-        var afterF = (e.clientY - rf.top) > rf.height / 2;
-        els['sj-list'].insertBefore(dragF, afterF ? overF.nextSibling : overF);
+        clearDropHint();
+        dragState.folderTarget = null;
+        if (!dragF) return;
+        if (!overF || overF === dragF) {
+          // 拖到「未分类」区 = 松手后提到顶层
+          var loose0 = e.target.closest('.sj-loose');
+          if (loose0 && dragF.parentNode !== els['sj-list']) {
+            dragState.folderTarget = '';
+            loose0.classList.add('sj-drop-into');
+          }
+          return;
+        }
+        if (dragF.contains(overF)) return;                   // 不能拖到自己的子孙里
+        if (overF.parentNode === dragF.parentNode) {
+          // 同一层级：按落点在目标上半/下半区换位置（任意层级的兄弟都适用）
+          var rf = overF.getBoundingClientRect();
+          var afterF = (e.clientY - rf.top) > rf.height / 2;
+          dragF.parentNode.insertBefore(dragF, afterF ? overF.nextSibling : overF);
+          return;
+        }
+        // 跨层级：落在对方标题栏上 = 松手后挂到它下面
+        var headEl = e.target.closest('.sj-folder-head');
+        if (headEl) {
+          dragState.folderTarget = headEl.getAttribute('data-fid') || '';
+          headEl.classList.add('sj-drop-into');
+        }
         return;
       }
       if (!dragState.id) return;
@@ -2966,7 +3004,7 @@
       if (over.parentNode !== dragging.parentNode) return;
       var r = over.getBoundingClientRect();
       var after = (e.clientY - r.top) > r.height / 2;
-      els['sj-list'].insertBefore(dragging, after ? over.nextSibling : over);
+      over.parentNode.insertBefore(dragging, after ? over.nextSibling : over);
     });
 
     els['sj-list'].addEventListener('drop', function (e) {
@@ -2985,13 +3023,17 @@
 
     els['sj-list'].addEventListener('dragend', function () {
       if (dragState.fid) {
+        var fid0 = dragState.fid;
+        var target0 = dragState.folderTarget;
+        dragState.folderTarget = null;
         var draggingF = els['sj-list'].querySelector('.sj-folder.sj-dragging');
         if (draggingF) draggingF.classList.remove('sj-dragging');
         els['sj-list'].querySelectorAll('.sj-drop-before,.sj-drop-after').forEach(function (el) {
           el.classList.remove('sj-drop-before', 'sj-drop-after');
         });
         dragState.fid = null;
-        finishFolderSort();
+        if (target0 != null) { moveFolderTo(fid0, target0); }   // 跨层级：换父级
+        else { finishFolderSort(); }                             // 同一层级：只改顺序
         dragState.justDragged = true;
         setTimeout(function () { dragState.justDragged = false; }, 220);
         return;
@@ -3029,11 +3071,31 @@
       var under = document.elementFromPoint(x, y);
       if (!under || !under.closest) return;
       if (ts.kind === 'folder') {
+        tsDropClear();
         var overF = under.closest('.sj-folder');
-        if (!overF || overF === el) return;
-        if (overF.parentNode !== el.parentNode) return;      // 触屏也只做同级排序
-        var rf = overF.getBoundingClientRect();
-        els['sj-list'].insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
+        if (!overF || overF === el) {
+          var loose1 = under.closest('.sj-loose');
+          if (loose1 && el.parentNode !== els['sj-list']) {
+            ts.dropFid = '';
+            loose1.classList.add('sj-drop-into');
+          }
+          return;
+        }
+        if (el.contains(overF)) return;
+        if (overF.parentNode === el.parentNode) {
+          // 同级（任意层级）：按手指上下半区换位置
+          var rf = overF.getBoundingClientRect();
+          overF.parentNode.insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
+          return;
+        }
+        // 跨层级：手指压在标题栏上 = 挂到它下面，压在未分类区 = 提到顶层
+        var hd = under.closest('.sj-folder-head');
+        if (hd) {
+          ts.dropFid = hd.getAttribute('data-fid') || '';
+          hd.classList.add('sj-drop-into');
+        } else if (under.closest('.sj-loose')) {
+          ts.dropFid = '';
+        }
       } else {
         // 落点先看在哪块容器里：文件夹正文 / 文件夹头（折叠时）/ 未分类区
         var box = under.closest('.sj-folder-body');
@@ -3125,7 +3187,11 @@
       tsDropClear();
       dragState.justDragged = true;
       setTimeout(function () { dragState.justDragged = false; }, 320);
-      if (kind === 'folder') { finishFolderSort(); return; }
+      if (kind === 'folder') {
+        if (dropFid != null) moveFolderTo(el.getAttribute('data-fid'), dropFid);
+        else finishFolderSort();
+        return;
+      }
       var id = el ? el.getAttribute('data-id') : '';
       var n = id ? state.notes.filter(function (x) { return x.id === id; })[0] : null;
       var target = dropFid;
