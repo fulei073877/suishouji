@@ -362,11 +362,23 @@
     'font-size:13px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;font-family:inherit;}',
     '#sj-pop .sj-swatch:hover{filter:brightness(1.06);transform:translateY(-1px);}',
     '#sj-pop .sj-swatch-clear{width:auto;padding:0 8px;font-size:11.5px;color:var(--sj-text-2);background:var(--sj-surface-2);}',
-    '#sj-pop .sj-color-input{width:34px;height:26px;padding:0;border:1px solid var(--sj-border);border-radius:7px;',
-    'background:var(--sj-surface-2);cursor:pointer;}',
-    '#sj-pop .sj-color-input::-webkit-color-swatch-wrapper{padding:2px;}',
-    '#sj-pop .sj-color-input::-webkit-color-swatch{border:0;border-radius:5px;}',
-    '#sj-pop .sj-color-input::-moz-color-swatch{border:0;border-radius:5px;}',
+    '#sj-pop .sj-pk{display:flex;flex-direction:column;gap:7px;margin:6px 2px 2px;padding-top:7px;border-top:1px solid var(--sj-border);}',
+    '#sj-pop .sj-pk-sv{position:relative;height:88px;border-radius:8px;cursor:crosshair;touch-action:none;}',
+    '#sj-pop .sj-pk-sv .sj-pk-c{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;',
+    'border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;}',
+    '#sj-pop .sj-pk-hue{position:relative;height:12px;border-radius:999px;cursor:pointer;touch-action:none;',
+    'background:linear-gradient(to right,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);}',
+    '#sj-pop .sj-pk-hue .sj-pk-h{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;',
+    'border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none;}',
+    '#sj-pop .sj-pk-row{display:flex;align-items:center;gap:7px;}',
+    '#sj-pop .sj-pk-chip{width:26px;height:26px;flex:0 0 auto;border-radius:7px;border:1px solid var(--sj-border);}',
+    '#sj-pop .sj-pk-hex{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--sj-border);border-radius:7px;',
+    'background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:ui-monospace,SFMono-Regular,monospace;outline:0;}',
+    '#sj-pop .sj-pk-hex:focus{border-color:var(--sj-accent);}',
+    '#sj-pop .sj-pk-ok{flex:0 0 auto;padding:6px 10px;border:0;border-radius:7px;background:var(--sj-accent);color:#fff;',
+    'font-size:12.5px;font-family:inherit;cursor:pointer;}',
+    '#sj-pop .sj-pk-ok:hover{filter:brightness(1.06);}',
+    '#sj-pop .sj-pk-sample{padding:3px 8px;border-radius:5px;font-size:12.5px;background:var(--sj-surface-2);}',
     '#sj-pop .sj-symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:232px;overflow-y:auto;}',
     '#sj-pop .sj-symbol-grid button{font-size:16px;line-height:1;padding:6px 0;border:0;background:none;border-radius:6px;',
     'cursor:pointer;color:var(--sj-text);}',
@@ -1952,12 +1964,42 @@
     pushColorHist(kind, color);
   }
 
+  /* ---- 颜色换算（给内置取色器用） ---- */
+  function hexToRgb(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return null;
+    var n = parseInt(m[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  function rgbToHex(r, g, b) {
+    function p2(v) { v = Math.round(Math.max(0, Math.min(255, v))).toString(16); return v.length < 2 ? '0' + v : v; }
+    return '#' + p2(r) + p2(g) + p2(b);
+  }
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return { h: h, s: mx ? d / mx : 0, v: mx };
+  }
+  function hsvToRgb(h, s, v) {
+    var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+  }
+
   function openColorPop(anchor, kind) {
     var isBg = kind === 'bg';
     var attr = isBg ? 'bgc' : 'fgc';
     var list = isBg ? BGS : FGS;
-    function swatch(c, title, extra) {
-      return '<button type="button" class="sj-swatch' + (extra || '') + '" data-' + attr + '="' + c + '" title="' + (title || c) + '"' +
+    function swatch(c, title) {
+      return '<button type="button" class="sj-swatch" data-' + attr + '="' + c + '" title="' + (title || c) + '"' +
         ' style="' + (isBg ? 'background:' + c : 'color:' + c + ';background:var(--sj-surface-2)') + '">A</button>';
     }
     var html = '<div class="sj-swatch-row"><span class="sj-swatch-lab">' + (isBg ? '底纹' : '字色') + '</span>' +
@@ -1969,15 +2011,106 @@
         hist.map(function (c) { return swatch(c, '最近用过的 ' + c); }).join('') + '</div>';
     }
 
-    // 自定义任意颜色：系统取色器选的色立刻套到选中的字上
-    html += '<div class="sj-swatch-row"><span class="sj-swatch-lab">自定义</span>' +
-      '<input type="color" class="sj-color-input" data-kind="' + kind + '" value="' + (isBg ? '#fff3bf' : '#e5484d') + '" title="点这里自己挑颜色">' +
-      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + attr + '-custom="1">套用</button></div>' +
+    // 内置取色器：上面方块拖饱和度/明度，下面横条拖色相，右下直接填色值
+    html += '<div class="sj-pk" data-kind="' + kind + '">' +
+      '<div class="sj-pk-sv"><i class="sj-pk-c"></i></div>' +
+      '<div class="sj-pk-hue"><i class="sj-pk-h"></i></div>' +
+      '<div class="sj-pk-row">' +
+      '<span class="sj-pk-chip"></span>' +
+      '<input class="sj-pk-hex" type="text" maxlength="7" spellcheck="false" value="' + (isBg ? '#fff3bf' : '#e5484d') + '">' +
+      '<button type="button" class="sj-pk-ok">用这个颜色</button>' +
+      '</div>' +
+      '<div class="sj-pk-row"><span class="sj-pk-sample">' + (isBg ? '底纹效果预览' : '文字颜色预览') + '</span></div>' +
+      '</div>' +
       '<div class="sj-swatch-row"><span class="sj-swatch-lab"></span>' +
       '<button type="button" class="sj-swatch sj-swatch-clear" data-' + attr + '="">' +
       (isBg ? '清除底纹' : '恢复默认色') + '</button></div>';
 
-    openPop(html, anchor, isBg ? 320 : 336);
+    openPop(html, anchor, 300);
+    wirePicker(kind);
+  }
+
+  // 把弹层里的取色器接起来
+  function wirePicker(kind) {
+    var pop = els['sj-pop'];
+    var sv = pop.querySelector('.sj-pk-sv');
+    var cur = pop.querySelector('.sj-pk-c');
+    var hue = pop.querySelector('.sj-pk-hue');
+    var hcur = pop.querySelector('.sj-pk-h');
+    var hex = pop.querySelector('.sj-pk-hex');
+    var chip = pop.querySelector('.sj-pk-chip');
+    var sample = pop.querySelector('.sj-pk-sample');
+    var okBtn = pop.querySelector('.sj-pk-ok');
+    if (!sv || !hue) return;
+    var isBg = kind === 'bg';
+    var st = { h: 0, s: 0.85, v: 0.9 };
+    var init = hexToRgb(hex.value);
+    if (init) {
+      var hsv0 = rgbToHsv(init.r, init.g, init.b);
+      if (hsv0.h > 350) hsv0.h = 0;        // 红色在色相条两端，默认贴着左边更直观
+      st = hsv0;
+    }
+
+    function paint(keepHex) {
+      var rgb = hsvToRgb(st.h, st.s, st.v);
+      var hx = rgbToHex(rgb.r, rgb.g, rgb.b);
+      cur.style.left = (st.s * 100) + '%';
+      cur.style.top = ((1 - st.v) * 100) + '%';
+      hcur.style.left = (st.h / 360 * 100) + '%';
+      chip.style.background = hx;
+      chip.setAttribute('data-hex', hx);
+      sample.style.color = isBg ? '' : hx;
+      sample.style.background = isBg ? hx : '';
+      if (!keepHex) hex.value = hx;
+    }
+    function dragSv(e) {
+      var r = sv.getBoundingClientRect();
+      st.s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      st.v = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
+      paint();
+    }
+    function dragHue(e) {
+      var r = hue.getBoundingClientRect();
+      st.h = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 359.9;
+      paint();
+    }
+    function bindDrag(el, fn) {
+      el.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        fn(e);
+        function mv(ev) { fn(ev); }
+        function up() { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); }
+        el.addEventListener('pointermove', mv);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+      });
+    }
+    // 饱和度/明度方块底色随色相变化
+    var base = 'linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,rgba(255,255,255,0)),hsl(' + Math.round(st.h) + ',100%,50%)';
+    sv.style.background = base;
+    var origPaint = paint;
+    paint = function (keepHex) {
+      sv.style.background = 'linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,rgba(255,255,255,0)),hsl(' + Math.round(st.h) + ',100%,50%)';
+      origPaint(keepHex);
+    };
+    bindDrag(sv, dragSv);
+    bindDrag(hue, dragHue);
+    hex.addEventListener('input', function () {
+      var rgb = hexToRgb(hex.value);
+      if (!rgb) return;
+      var hsv2 = rgbToHsv(rgb.r, rgb.g, rgb.b);
+      // 灰阶时色相保留原值，免得拖动横条时突然跳回红色
+      st.s = hsv2.s; st.v = hsv2.v;
+      if (hsv2.s > 0.001) st.h = hsv2.h;
+      paint(true);
+    });
+    if (okBtn) okBtn.addEventListener('click', function () {
+      var hx = chip.getAttribute('data-hex') || hex.value;
+      closePop();
+      applyPickedColor(kind, hx);
+    });
+    paint();
   }
 
   function openSymbolPop(anchor) {
