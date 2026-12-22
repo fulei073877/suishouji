@@ -59,12 +59,13 @@
   })();
 
   var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order', fold: 'sj_note_folders', folders: 'sj_note_folder_list' };
-  var dragState = { id: null, fid: null, justDragged: false };
+  var dragState = { id: null, fid: null, folderTarget: null, noteTarget: null, justDragged: false };
   var state = {
     notes: [],
     folders: [],
     foldersReady: false,     // 服务器上的文件夹是否已经拿到过
     folderReq: null,
+    notesReq: null,          // 在途的「拉笔记列表」请求，防止首屏并发拉两次
     currentId: null,
     token: LSX.getItem(LS.token) || '',
     user: LSX.getItem(LS.user) || '',
@@ -1288,6 +1289,16 @@
     }, Promise.resolve());
   }
 
+  /** 把某层及其所有上级都展开，免得刚拖进去的东西藏在折叠里 */
+  function expandFolderChain(fid) {
+    var guard = 0;
+    while (fid && guard++ < 30) {
+      if (isCollapsed(fid)) writeFold(readFold().filter(function (x) { return x !== fid; }));
+      var f = folderById(fid);
+      fid = f ? (f.parentId || '') : '';
+    }
+  }
+
   /** 把文件夹挂到别的文件夹下（parentId 为空 = 提到顶层），跨层级拖动松手时调用 */
   function moveFolderTo(fid, parentId) {
     var f = folderById(fid);
@@ -1297,6 +1308,7 @@
     api('/folders/' + fid, { method: 'PUT', body: { parentId: parentId } }).then(function (d) {
       var saved = (d && d.folder) || {};
       f.parentId = saved.parentId || '';
+      expandFolderChain(parentId);
       writeFolderCache(state.folders);
       return loadFolders();
     }).then(function () {
@@ -2102,9 +2114,12 @@
 
   function loadNotes() {
     if (!state.token) { state.notes = readLocalNotes(); renderList(); return Promise.resolve(); }
+    // 首屏会被「静默预热」和「打开面板」同时触发，去重一下：
+    // 否则两次请求都会走到「服务器是空的，要恢复吗」，确认框会叠出两个
+    if (state.notesReq) return state.notesReq;
     // 文件夹要先等回来再渲染，否则列表会在文件夹还没到手时先画一遍，
     // 画完没人再重绘，看起来就是「打开不显示文件夹，点一下别的笔记才出来」
-    return loadFolders().then(function () { return api('/notes'); }).then(function (data) {
+    var req = loadFolders().then(function () { return api('/notes'); }).then(function (data) {
       var serverNotes = data.notes || [];
       var localNotes = readLocalNotes();
       // 服务器空了、但本机还留着上次同步的副本 → 问一下要不要恢复（防止更新/重启后笔记像“消失”）
@@ -2121,6 +2136,7 @@
         if (ok) {
           return restoreLocalToServer(localNotes).then(function (n) {
             toast('已恢复 ' + n + ' 条笔记');
+            state.notesReq = null;        // 让下面这次重新去拉，别复用自己的在途请求
             return loadNotes();
           });
         }
@@ -2139,6 +2155,10 @@
       if (err.message !== '连不上服务器') toast(err.message);
       else toast('连不上服务器，已切到本地暂存');
     });
+    state.notesReq = req;
+    var clear = function () { if (state.notesReq === req) state.notesReq = null; };
+    req.then(clear, clear);          // 无论成败，结束后放开锁
+    return req;
   }
 
   // 把本机缓存的笔记逐条写回服务器
@@ -2938,6 +2958,7 @@
       var item = e.target.closest('.sj-item');
       if (!item) return;
       dragState.id = item.getAttribute('data-id');
+      dragState.noteTarget = null;
       dragState.justDragged = false;
       hideListTip();
       item.classList.add('sj-dragging');
@@ -2946,6 +2967,19 @@
         e.dataTransfer.setData('text/plain', dragState.id || '');
       } catch (err) {}
     });
+
+    /** 光标正压在被拖元素自己身上时，按纵向位置找同级的兄弟，免得小距离拖动没反应 */
+    function siblingFolderAtY(parent, y, skip) {
+      if (!parent) return null;
+      var kids = [].slice.call(parent.children).filter(function (c) {
+        return c.classList && c.classList.contains('sj-folder') && c !== skip;
+      });
+      for (var i = 0; i < kids.length; i++) {
+        var r = kids[i].getBoundingClientRect();
+        if (y >= r.top && y <= r.bottom) return kids[i];
+      }
+      return null;
+    }
 
     function clearDropHint() {
       els['sj-list'].querySelectorAll('.sj-drop-into').forEach(function (el) { el.classList.remove('sj-drop-into'); });
@@ -2960,7 +2994,8 @@
         clearDropHint();
         dragState.folderTarget = null;
         if (!dragF) return;
-        if (!overF || overF === dragF) {
+        if (overF === dragF) overF = siblingFolderAtY(dragF.parentNode, e.clientY, dragF);
+        if (!overF) {
           // 拖到「未分类」区 = 松手后提到顶层
           var loose0 = e.target.closest('.sj-loose');
           if (loose0 && dragF.parentNode !== els['sj-list']) {
@@ -2969,7 +3004,7 @@
           }
           return;
         }
-        if (dragF.contains(overF)) return;                   // 不能拖到自己的子孙里
+        if (overF === dragF || dragF.contains(overF)) return; // 不能拖到自己的子孙里
         if (overF.parentNode === dragF.parentNode) {
           // 同一层级：按落点在目标上半/下半区换位置（任意层级的兄弟都适用）
           var rf = overF.getBoundingClientRect();
@@ -2977,10 +3012,10 @@
           dragF.parentNode.insertBefore(dragF, afterF ? overF.nextSibling : overF);
           return;
         }
-        // 跨层级：落在对方标题栏上 = 松手后挂到它下面
-        var headEl = e.target.closest('.sj-folder-head');
+        // 跨层级：落在对方标题栏（或展开的正文）上 = 松手后挂到它下面
+        var headEl = overF.querySelector('.sj-folder-head');
         if (headEl) {
-          dragState.folderTarget = headEl.getAttribute('data-fid') || '';
+          dragState.folderTarget = overF.getAttribute('data-fid') || '';
           headEl.classList.add('sj-drop-into');
         }
         return;
@@ -3000,8 +3035,16 @@
 
       var over = e.target.closest ? e.target.closest('.sj-item') : null;
       if (!over || over === dragging) return;
-      // 只在同一容器里调整顺序；换文件夹请拖到文件夹头上
-      if (over.parentNode !== dragging.parentNode) return;
+      if (over.parentNode !== dragging.parentNode) {
+        // 悬在别的文件夹的条目上 = 松手后移进那个文件夹
+        var destF = over.parentNode.closest ? over.parentNode.closest('.sj-folder') : null;
+        var destLoose = over.parentNode.closest ? over.parentNode.closest('.sj-loose') : null;
+        var destFid = destF ? (destF.getAttribute('data-fid') || '') : '';
+        var destHead = destF ? destF.querySelector('.sj-folder-head') : destLoose;
+        if (destHead) destHead.classList.add('sj-drop-into');
+        dragState.noteTarget = destFid;
+        return;
+      }
       var r = over.getBoundingClientRect();
       var after = (e.clientY - r.top) > r.height / 2;
       over.parentNode.insertBefore(dragging, after ? over.nextSibling : over);
@@ -3042,10 +3085,17 @@
       if (dragging) dragging.classList.remove('sj-dragging');
       els['sj-list'].querySelectorAll('.sj-drop-into').forEach(function (el) { el.classList.remove('sj-drop-into'); });
       if (!dragState.id) return;
+      var idN = dragState.id, tgtN = dragState.noteTarget;
       dragState.id = null;
+      dragState.noteTarget = null;
       dragState.justDragged = true;
       setTimeout(function () { dragState.justDragged = false; }, 220);
-      finishNoteSort();
+      var noteN = state.notes.filter(function (x) { return x.id === idN; })[0];
+      if (tgtN != null && noteN && (noteN.folderId || '') !== tgtN) {
+        moveNoteToFolder(idN, tgtN);          // 跨文件夹：换归属
+      } else {
+        finishNoteSort();                      // 同一块里：只存顺序
+      }
     });
 
     /* ---- 触屏：长按 0.4 秒进入拖动，手指移动排序，松手落库 ---- */
@@ -3073,7 +3123,8 @@
       if (ts.kind === 'folder') {
         tsDropClear();
         var overF = under.closest('.sj-folder');
-        if (!overF || overF === el) {
+        if (overF === el) overF = siblingFolderAtY(el.parentNode, y, el);
+        if (!overF) {
           var loose1 = under.closest('.sj-loose');
           if (loose1 && el.parentNode !== els['sj-list']) {
             ts.dropFid = '';
@@ -3081,17 +3132,17 @@
           }
           return;
         }
-        if (el.contains(overF)) return;
+        if (overF === el || el.contains(overF)) return;
         if (overF.parentNode === el.parentNode) {
           // 同级（任意层级）：按手指上下半区换位置
           var rf = overF.getBoundingClientRect();
           overF.parentNode.insertBefore(el, (y - rf.top) > rf.height / 2 ? overF.nextSibling : overF);
           return;
         }
-        // 跨层级：手指压在标题栏上 = 挂到它下面，压在未分类区 = 提到顶层
-        var hd = under.closest('.sj-folder-head');
+        // 跨层级：手指压在标题栏或展开的正文上 = 挂到它下面
+        var hd = overF.querySelector('.sj-folder-head');
         if (hd) {
-          ts.dropFid = hd.getAttribute('data-fid') || '';
+          ts.dropFid = overF.getAttribute('data-fid') || '';
           hd.classList.add('sj-drop-into');
         } else if (under.closest('.sj-loose')) {
           ts.dropFid = '';

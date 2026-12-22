@@ -933,6 +933,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.parentId === 'string') {
         const pid = body.parentId;
+        const oldPid = folder.parentId || '';
         if (pid) {
           if (pid === folder.id) return send(res, req, 400, { error: '不能挂到自己下面' });
           const target = (db.folders || []).find((f) => f.id === pid && visibleTo(f, auth.u));
@@ -943,9 +944,35 @@ const server = http.createServer(async (req, res) => {
             if (walk.id === folder.id) return send(res, req, 400, { error: '不能挂到自己的子文件夹里' });
             walk = walk.parentId ? (db.folders || []).find((f) => f.id === walk.parentId) : null;
           }
+          // 目标层不能重名
+          if ((db.folders || []).some((f) => f !== folder && visibleTo(f, auth.u) && f.name === folder.name && (f.parentId || '') === pid)) {
+            return send(res, req, 409, { error: '目标文件夹里已经有同名文件夹了' });
+          }
+          // 防层级过深：新父级的层数 + 自己这棵子树的高度，不能超过 4 层
+          const depthOf = (id) => {
+            let d = 0, cur = (db.folders || []).find((f) => f.id === id), g = 0;
+            while (cur && cur.parentId && g++ < 40) { d++; cur = (db.folders || []).find((f) => f.id === cur.parentId); }
+            return d;
+          };
+          const heightOf = (id) => {
+            let h = 0;
+            (db.folders || []).forEach((f) => { if (f.parentId === id) h = Math.max(h, 1 + heightOf(f.id)); });
+            return h;
+          };
+          if (depthOf(pid) + 1 + heightOf(folder.id) > 3) {
+            return send(res, req, 400, { error: '最多 4 层目录，别套太深了' });
+          }
           folder.parentId = pid;
         } else {
+          if ((db.folders || []).some((f) => f !== folder && visibleTo(f, auth.u) && f.name === folder.name && !f.parentId)) {
+            return send(res, req, 409, { error: '顶层已经有同名文件夹了' });
+          }
           delete folder.parentId;
+        }
+        // 真的换了层：默认排在这一层最后（除非请求里明确给了 order）
+        if (typeof body.order !== 'number' && (folder.parentId || '') !== oldPid) {
+          const sibs = (db.folders || []).filter((f) => f !== folder && visibleTo(f, auth.u) && (f.parentId || '') === (folder.parentId || ''));
+          folder.order = sibs.reduce((m, f) => Math.max(m, f.order || 0), 0) + 1;
         }
       }
       if (typeof body.order === 'number') folder.order = body.order;
