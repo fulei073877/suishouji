@@ -383,14 +383,20 @@
     '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;border-radius:12px;background:var(--sj-bg-solid);',
     'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);}',
     '#sj-pop.sj-open{display:block;}',
-    '#sj-pop .sj-emoji-tabs{display:flex;gap:4px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:2px;border-bottom:1px solid var(--sj-border);}',
-    '#sj-pop .sj-emoji-tabs::-webkit-scrollbar{display:none;}',
+    '#sj-pop .sj-emoji-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 6px;margin-bottom:2px;border-bottom:1px solid var(--sj-border);}',
     '#sj-pop .sj-emoji-tab{flex:0 0 auto;padding:4px 9px;border:1px solid transparent;border-radius:999px;background:none;',
     'color:var(--sj-text-2);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap;}',
     '#sj-pop .sj-emoji-tab:hover{background:var(--sj-surface-2);}',
     '#sj-pop .sj-emoji-tab.sj-on{background:rgba(124,156,255,.16);border-color:rgba(124,156,255,.4);color:var(--sj-text);font-weight:600;}',
-    '#sj-pop .sj-emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:216px;overflow-y:auto;}',
-    '#sj-pop .sj-emoji-grid button{font-size:18px;line-height:1;padding:5px 0;border:0;background:none;border-radius:6px;cursor:pointer;}',
+    '#sj-pop .sj-emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;grid-auto-rows:30px;',
+    'max-height:382px;overflow-y:auto;overscroll-behavior:contain;cursor:grab;}',
+    '#sj-pop .sj-emoji-grid.sj-dragging{cursor:grabbing;user-select:none;}',
+    '#sj-pop .sj-emoji-grid::-webkit-scrollbar{width:8px;}',
+    '#sj-pop .sj-emoji-grid::-webkit-scrollbar-track{background:transparent;}',
+    '#sj-pop .sj-emoji-grid::-webkit-scrollbar-thumb{background:rgba(120,132,158,.35);border-radius:4px;}',
+    '#sj-pop .sj-emoji-grid::-webkit-scrollbar-thumb:hover{background:rgba(120,132,158,.55);}',
+    '#sj-pop .sj-emoji-grid button{display:flex;align-items:center;justify-content:center;height:100%;padding:0;',
+    'font-size:18px;line-height:1;border:0;background:none;border-radius:6px;cursor:pointer;}',
     '#sj-pop .sj-emoji-grid button:hover{background:var(--sj-surface-2);}',
     '#sj-pop .sj-callout-list{display:flex;flex-direction:column;gap:4px;min-width:150px;}',
     '#sj-pop .sj-callout-list button{display:flex;align-items:center;gap:8px;padding:7px 10px;border:0;background:none;',
@@ -1784,8 +1790,9 @@
   /* ================= 编辑器功能区（全部按钮化，小白不用记语法） ================= */
   var MD_LS = 'sj_note_mode';
   var SIDE_LS = 'sj_side_hidden';
-  // 全部 emoji，按 Unicode 分类（共 1650 个；肤色变体与 ZWJ 组合已剔除）
+  // 全部 emoji，按 Unicode 分类（共 1763 个；肤色变体与 ZWJ 组合已剔除）
   var EMOJI_CATS = [
+    ['办公', ['📌','📍','📎','🖇️','📏','📐','✂️','🖊️','🖋️','✏️','🖌️','🖍️','📝','✒️','📄','📃','📑','📋','📊','📈','📉','🗒️','🗓️','📅','📆','🗂️','🗃️','🗄️','🗑️','📇','📁','📂','📦','📫','📮','🗳️','✉️','📧','📨','📩','📤','📥','💾','💿','📀','🖥️','💻','⌨️','🖱️','🖨️','📱','☎️','📞','📠','🧮','🔖','🏷️','🔑','🗝️','🔒','🔓','🔔','🔕','📢','📣','🔊','🔍','🔎','💡','🔦','⏰','⏱️','⏲️','⌛','⏳','⌚','🧭','🎯','🚀','🛠️','🔧','🔨','⚙️','🧰','🧲','💼','🧾','💹','💰','🏆','⭐','✅','❌','⚠️','❗','❓','ℹ️','🔗','🆗','🆕','🆒','🔝','▶️','⏸️','⏹️','⏺️','🔄','🔁','📶','🔋','🔌','🧷','🧵']],  // 113
     ['表情', ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','🫠','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🫢','🫣','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','🫨','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳','🥺','🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙈','🙉','🙊','💌','💘','💝','💖','💗','💓','💞','💕','💟','❣️','💔','❤️','🩷','🧡','💛','💚','💙','🩵','💜','🤎','🖤','🩶','🤍','💋','💯','💢','💥','💫','💦','💨','🕳️','💬','🗨️','🗯️','💭','💤']],  // 160
     ['人物手势', ['👋','🤚','🖐️','✋','🖖','🫱','🫲','🫳','🫴','🫷','🫸','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','🫵','👍','👎','✊','👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏','✍️','💅','🤳','💪','🦾','🦿','🦵','🦶','👂','🦻','👃','🧠','🫀','🫁','🦷','🦴','👀','👁️','👅','👄','🫦','👶','🧒','👦','👧','🧑','👱','👨','🧔','👩','🧓','👴','👵','🙍','🙎','🙅','🙆','💁','🙋','🧏','🙇','🤦','🤷','👮','🕵️','💂','🥷','👷','🫅','🤴','👸','👳','👲','🧕','🤵','👰','🤰','🫃','🫄','🤱','👼','🎅','🤶','🦸','🦹','🧙','🧚','🧛','🧜','🧝','🧞','🧟','🧌','💆','💇','🚶','🧍','🧎','🏃','💃','🕺','🕴️','👯','🧖','🧗','🤺','🏇','⛷️','🏂','🏌️','🏄','🚣','🏊','⛹️','🏋️','🚴','🚵','🤸','🤼','🤽','🤾','🤹','🧘','🛀','🛌','👭','👫','👬','💏','💑','🗣️','👤','👥','🫂','👪','👣']],  // 156
     ['动物自然', ['🐵','🐒','🦍','🦧','🐶','🐕','🦮','🐩','🐺','🦊','🦝','🐱','🐈','🦁','🐯','🐅','🐆','🐴','🫎','🫏','🐎','🦄','🦓','🦌','🦬','🐮','🐂','🐃','🐄','🐷','🐖','🐗','🐽','🐏','🐑','🐐','🐪','🐫','🦙','🦒','🐘','🦣','🦏','🦛','🐭','🐁','🐀','🐹','🐰','🐇','🐿️','🦫','🦔','🦇','🐻','🐨','🐼','🦥','🦦','🦨','🦘','🦡','🐾','🦃','🐔','🐓','🐣','🐤','🐥','🐦','🐧','🕊️','🦅','🦆','🦢','🦉','🦤','🪶','🦩','🦚','🦜','🪽','🪿','🐸','🐊','🐢','🦎','🐍','🐲','🐉','🦕','🦖','🐳','🐋','🐬','🦭','🐟','🐠','🐡','🦈','🐙','🐚','🪸','🪼','🐌','🦋','🐛','🐜','🐝','🪲','🐞','🦗','🪳','🕷️','🕸️','🦂','🦟','🪰','🪱','🦠','💐','🌸','💮','🪷','🏵️','🌹','🥀','🌺','🌻','🌼','🌷','🪻','🌱','🪴','🌲','🌳','🌴','🌵','🌾','🌿','☘️','🍀','🍁','🍂','🍃','🪹','🪺','🍄']],  // 148
@@ -1873,14 +1880,11 @@
     if (els['sj-pop']) els['sj-pop'].classList.remove('sj-open');
   }
 
-  function openPop(html, anchor, width) {
+  function placePop(anchor) {
     var pop = els['sj-pop'];
-    pop.innerHTML = html;
-    pop.style.width = (width || 300) + 'px';
-    pop.classList.add('sj-open');
     var r = anchor.getBoundingClientRect();
     // 用真实占位宽度（含内边距和边框）来夹位置，否则手机上右边会顶出屏幕
-    var pw = pop.offsetWidth || (width || 300);
+    var pw = pop.offsetWidth || 300;
     var left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
     pop.style.left = left + 'px';
     pop.style.top = '0px';
@@ -1889,6 +1893,15 @@
     var above = r.top - ph - 6;
     var top = (below + ph > window.innerHeight - 8 && above > 8) ? above : below;
     pop.style.top = Math.max(8, Math.min(top, window.innerHeight - ph - 8)) + 'px';
+  }
+
+  function openPop(html, anchor, width) {
+    var pop = els['sj-pop'];
+    pop.innerHTML = html;
+    pop.style.width = (width || 300) + 'px';
+    pop.classList.add('sj-open');
+    pop._anchor = anchor;
+    placePop(anchor);
   }
 
   // 符号面板：箭头、序号、标点、特殊字符，按常用程度排
@@ -2072,12 +2085,64 @@
     }).join('');
   }
 
+  // 让网格只露出完整行：按按钮真实高度和屏幕剩余空间算行数，底部不再剩半行
+  function fitEmojiGrid() {
+    var pop = els['sj-pop'];
+    var grid = pop.querySelector('[data-egrid]');
+    if (!grid || !grid.children.length) return;
+    var btn = grid.children[0];
+    var rowH = btn.getBoundingClientRect().height;
+    if (!rowH) return;
+    var tabs = pop.querySelector('.sj-emoji-tabs');
+    var tabsH = tabs ? tabs.getBoundingClientRect().height : 0;
+    var chrome = 8 * 2 + 2 + 14;              // 弹层上下内边距 + 分隔 + 余量
+    var avail = window.innerHeight - 40 - tabsH - chrome;
+    var rows = Math.max(3, Math.min(12, Math.floor((avail + 2) / (rowH + 2))));
+    grid.style.maxHeight = (rows * (rowH + 2) - 2) + 'px';
+  }
+
+  // 电脑端：表情网格支持按住拖动滚动（很多人不会用滚轮在弹层里滑）
+  function wireEmojiDrag() {
+    var pop = els['sj-pop'];
+    if (!pop || pop._dragWired) return;
+    pop._dragWired = true;
+    var grid = null, startY = 0, startTop = 0, moved = false, active = false;
+    pop.addEventListener('pointerdown', function (e) {
+      grid = e.target.closest('[data-egrid]');
+      if (!grid || e.button !== 0) return;
+      active = true; moved = false; startY = e.clientY; startTop = grid.scrollTop;
+      grid.classList.add('sj-dragging');
+    });
+    pop.addEventListener('pointermove', function (e) {
+      if (!active || !grid) return;
+      var dy = e.clientY - startY;
+      if (Math.abs(dy) > 3) moved = true;
+      if (moved) grid.scrollTop = startTop - dy;
+    });
+    function stop() {
+      if (grid) grid.classList.remove('sj-dragging');
+      active = false;
+    }
+    pop.addEventListener('pointerup', stop);
+    pop.addEventListener('pointercancel', stop);
+    pop.addEventListener('pointerleave', stop);
+    // 拖动结束后那一次 click 不再当“选中表情”
+    pop.addEventListener('click', function (e) {
+      if (!moved) return;
+      moved = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+  }
+
   function openEmojiPop(anchor) {
     openPop(
       '<div class="sj-emoji-tabs">' + EMOJI_CATS.map(function (c, i) {
         return '<button type="button" class="sj-emoji-tab' + (i === 0 ? ' sj-on' : '') + '" data-ecat="' + i + '">' + c[0] + '</button>';
       }).join('') + '</div>' +
       '<div class="sj-emoji-grid" data-egrid>' + emojiCells(EMOJI_CATS[0][1]) + '</div>', anchor, 336);
+    fitEmojiGrid();
+    placePop(anchor);
   }
 
   var CALLOUTS = {
@@ -3738,6 +3803,7 @@
     var hdBtn = $('#sj-hd-btn');
     if (hdBtn) hdBtn.addEventListener('click', function (e) { e.stopPropagation(); openHeadingPop(hdBtn); });
 
+    wireEmojiDrag();
     els['sj-pop'].addEventListener('click', function (e) {
       var em = e.target.closest('[data-emoji]');
       if (em) {
@@ -3764,6 +3830,8 @@
         if (grid && EMOJI_CATS[idx]) {
           grid.innerHTML = emojiCells(EMOJI_CATS[idx][1]);
           grid.scrollTop = 0;
+          fitEmojiGrid();
+          if (els['sj-pop']._anchor) placePop(els['sj-pop']._anchor);
         }
         return;
       }
