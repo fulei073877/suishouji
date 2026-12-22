@@ -421,9 +421,11 @@
     'cursor:pointer;color:var(--sj-text);}',
     '#sj-pop .sj-symbol-grid button:hover{background:var(--sj-surface-2);}',
     '.sj-btn:disabled,.sj-seg button:disabled{opacity:.4;cursor:default;}',
-    '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;border-radius:12px;background:var(--sj-bg-solid);',
-    'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);}',
-    '#sj-pop.sj-open{display:block;}',
+    '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;box-sizing:border-box;border-radius:12px;background:var(--sj-bg-solid);',
+    'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);max-width:calc(100vw - 16px);}',
+    /* 小屏上弹层自己可以上下滚，别把「插入网页」那种长表单顶出屏幕 */
+    '#sj-pop.sj-open{display:block;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);',
+    'overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;}',
     '#sj-pop .sj-ecat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;',
     'padding:0 2px 6px;margin-bottom:4px;border-bottom:1px solid var(--sj-border);position:relative;}',
     '#sj-pop .sj-ecat-btn{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid var(--sj-border);',
@@ -2088,6 +2090,8 @@
     var left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
     pop.style.left = left + 'px';
     pop.style.top = '0px';
+    // 窗口再矮也不能让弹层上下冒出去：先按可用高度封顶（封顶后弹层内部自己滚）
+    pop.style.maxHeight = Math.max(160, window.innerHeight - 16) + 'px';
     var ph = pop.offsetHeight;                 // 先量高度，再决定放下方还是翻到上方
     var below = r.bottom + 6;
     var above = r.top - ph - 6;
@@ -2346,7 +2350,8 @@
       stopGlide();
       if (e.touches.length !== 1) { active = false; return; }
       var t = e.target;
-      if (t.closest && t.closest('#sj-pop')) { active = false; return; }        // 弹层自己处理
+      // 表情网格、取色器自己用手势，别抢
+      if (t.closest && t.closest('[data-egrid],.sj-pk-sv,.sj-pk-hue')) { active = false; return; }
       if (panel.querySelector('.sj-dragging')) { active = false; return; }      // 长按拖排序中
       sc = scrollableOf(t);
       if (!sc) { active = false; return; }
