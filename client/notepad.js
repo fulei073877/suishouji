@@ -2072,9 +2072,10 @@
   }
 
   // 符号面板：箭头、序号、标点、特殊字符，按常用程度排
-  var SYMBOLS = ('→ ← ↑ ↓ ↔ ⇒ ⇐ ⇔ ↗ ↘ ★ ☆ ✦ ✧ ✓ ✔ ✗ ✘ ※ ' +
+  var SYMBOLS = ('→ ← ↑ ↓ ↔ ⇒ ⇐ ⇔ ↗ ↘ ★ ☆ ✦ ✧ ✓ ✔ ✗ ✘ ☐ ☑ ☒ ※ ' +
     '① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ · • ‥ … — – § ¶ ' +
-    '° ℃ ℉ ± × ÷ ≈ ≠ ≤ ≥ ∞ √ π ‰ ' +
+    '° ℃ ℉ ± × ÷ ≈ ≠ ≡ ≢ ≤ ≥ ∞ √ π ‰ ' +
+    '∀ ∃ ∅ ∈ ∉ ∑ ∏ ∫ ∂ ∧ ∨ ∩ ∪ ∠ ⊥ ∥ ∴ ∵ ' +
     '「 」 『 』 【 】 〔 〕 《 》 〈 〉 ' +
     '● ○ ◆ ◇ ■ □ ▲ △ ▼ ▽ ◎ ￥ ＄ ｜').split(' ');
 
@@ -2240,9 +2241,25 @@
   }
 
   function openSymbolPop(anchor) {
-    openPop('<div class="sj-symbol-grid">' + SYMBOLS.map(function (c) {
+    openPop('<div class="sj-symbol-grid" data-sgrid>' + SYMBOLS.map(function (c) {
       return '<button type="button" data-symbol="' + c + '">' + c + '</button>';
     }).join('') + '</div>', anchor, 320);
+    fitSymbolGrid();
+    placePop(anchor);
+  }
+
+  // 符号多了以后同样只露完整行，底部不出现半行（和表情网格一个道理）
+  function fitSymbolGrid() {
+    var pop = els['sj-pop'];
+    if (!pop) return;
+    var grid = pop.querySelector('[data-sgrid]');
+    if (!grid || !grid.children.length) return;
+    var rowH = grid.children[0].getBoundingClientRect().height;
+    if (!rowH) return;
+    var chrome = 8 * 2 + 4 + 10;
+    var avail = window.innerHeight - 40 - chrome;
+    var rows = Math.max(4, Math.min(9, Math.floor((avail + 2) / (rowH + 2))));
+    grid.style.maxHeight = (rows * (rowH + 2) - 2) + 'px';
   }
 
   // 把一串 emoji 拆成单个（按码点拆，ZWJ 连接符丢掉，免得出现零宽怪字符）
