@@ -341,7 +341,26 @@
     '.sj-blank-new:hover{background:rgba(124,156,255,.24);}',
     /* 工具栏里的文字型工具（符号） */
     '.sj-tool.sj-tool-txt{font-size:15px;font-weight:600;line-height:1;}',
-    '.sj-tool.sj-tool-h{font-size:11.5px;font-weight:700;letter-spacing:-.2px;font-family:inherit;}',
+    '.sj-tool.sj-tool-u{font-size:13px;font-weight:600;font-family:inherit;text-decoration:underline;text-underline-offset:2px;}',
+    '.sj-tool .sj-aa{font-size:13px;font-weight:700;line-height:1;font-family:inherit;padding-bottom:2px;border-bottom:3px solid #e5484d;}',
+    '.sj-tool .sj-aa.sj-aa-bg{border-bottom:0;background:#ffe58f;color:#5c4400;border-radius:3px;padding:1px 3px;}',
+    '.sj-tool.sj-tool-hd{width:auto;padding:0 6px;gap:1px;font-size:12.5px;font-family:inherit;}',
+    '.sj-tool.sj-tool-hd b{font-weight:700;}',
+    '.sj-tool.sj-tool-hd i{font-style:normal;font-size:9px;color:var(--sj-text-3);margin-top:2px;}',
+    '#sj-pop .sj-hd-list{display:flex;flex-direction:column;gap:2px;min-width:150px;}',
+    '#sj-pop .sj-hd-list button{text-align:left;padding:7px 10px;border:0;background:none;border-radius:7px;cursor:pointer;',
+    'color:var(--sj-text);font-family:inherit;}',
+    '#sj-pop .sj-hd-list button:hover{background:var(--sj-surface-2);}',
+    '#sj-pop .sj-hd-list button[data-h="1"]{font-size:17px;font-weight:700;}',
+    '#sj-pop .sj-hd-list button[data-h="2"]{font-size:15px;font-weight:600;}',
+    '#sj-pop .sj-hd-list button[data-h="3"]{font-size:13.5px;font-weight:600;}',
+    '#sj-pop .sj-hd-list button[data-h="0"]{font-size:12.5px;color:var(--sj-text-2);}',
+    '#sj-pop .sj-swatch-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 2px;}',
+    '#sj-pop .sj-swatch-lab{width:52px;font-size:11.5px;color:var(--sj-text-3);flex:0 0 auto;}',
+    '#sj-pop .sj-swatch{width:26px;height:26px;border-radius:7px;border:1px solid var(--sj-border);cursor:pointer;',
+    'font-size:13px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;font-family:inherit;}',
+    '#sj-pop .sj-swatch:hover{filter:brightness(1.06);transform:translateY(-1px);}',
+    '#sj-pop .sj-swatch-clear{width:auto;padding:0 8px;font-size:11.5px;color:var(--sj-text-2);background:var(--sj-surface-2);}',
     '#sj-pop .sj-symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:232px;overflow-y:auto;}',
     '#sj-pop .sj-symbol-grid button{font-size:16px;line-height:1;padding:6px 0;border:0;background:none;border-radius:6px;',
     'cursor:pointer;color:var(--sj-text);}',
@@ -376,6 +395,8 @@
     '#sj-note-preview .sj-task{list-style:none;margin-left:-1.15em;}',
     '#sj-note-preview .sj-task input{margin-right:7px;vertical-align:middle;accent-color:var(--sj-accent);}',
     '#sj-note-preview[hidden],#sj-note-input[hidden]{display:none;}',
+    '#sj-note-preview u{text-decoration:underline;text-underline-offset:2.5px;text-decoration-thickness:1.5px;}',
+    '#sj-note-preview .sj-bg{padding:0 2px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}',
 
     '.sj-foot{display:flex;align-items:center;gap:12px;padding:9px 16px;border-top:1px solid var(--sj-border);',
     'font-size:11.5px;color:var(--sj-text-3);flex:0 0 auto;}',
@@ -717,12 +738,13 @@
       '        <button class="sj-btn sj-icon-only" id="sj-del-btn" title="删除当前笔记">' + icon('trash') + '</button>',
       '      </div>',
       '      <div class="sj-toolbar" id="sj-toolbar">',
-      '        <button class="sj-tool sj-tool-h" data-act="h1" title="一级标题">H1</button>',
-      '        <button class="sj-tool sj-tool-h" data-act="h2" title="二级标题">H2</button>',
-      '        <button class="sj-tool sj-tool-h" data-act="h3" title="三级标题">H3</button>',
+      '        <button class="sj-tool sj-tool-hd" id="sj-hd-btn" title="标题级别（正文 / 一 / 二 / 三级）"><b>H</b><i>▾</i></button>',
       '        <button class="sj-tool" data-act="bold" title="粗体">' + icon('bold', 17) + '</button>',
       '        <button class="sj-tool" data-act="italic" title="斜体">' + icon('italic', 17) + '</button>',
       '        <button class="sj-tool" data-act="strike" title="删除线">' + icon('strike', 17) + '</button>',
+      '        <button class="sj-tool sj-tool-u" data-act="underline" title="下划线">U</button>',
+      '        <button class="sj-tool" data-act="fg" title="文字颜色"><span class="sj-aa">A</span></button>',
+      '        <button class="sj-tool" data-act="bg" title="文字底纹"><span class="sj-aa sj-aa-bg">A</span></button>',
       '        <span class="sj-div"></span>',
       '        <button class="sj-tool" data-act="ul" title="列表">' + icon('list', 17) + '</button>',
       '        <button class="sj-tool" data-act="ol" title="编号列表">' + icon('ol', 17) + '</button>',
@@ -1767,13 +1789,10 @@
     var body = sel || placeholder || '';
     var close = after == null ? before : after;
     el.value = el.value.slice(0, s) + before + body + close + el.value.slice(e);
-    if (sel) {
-      el.selectionStart = s + before.length;
-      el.selectionEnd = s + before.length + body.length;
-    } else {
-      el.selectionStart = s + before.length;
-      el.selectionEnd = s + before.length + body.length;
-    }
+    // 无论有没有选中，都把中间那段选中：有选中就保持选中，没选中就是占位文字，
+    // 直接打字即可替换，不用先删一遍
+    el.selectionStart = s + before.length;
+    el.selectionEnd = s + before.length + body.length;
     el.focus();
     onInputChange();
   }
@@ -1848,6 +1867,72 @@
     '° ℃ ℉ ± × ÷ ≈ ≠ ≤ ≥ ∞ √ π ‰ ' +
     '「 」 『 』 【 】 〔 〕 《 》 〈 〉 ' +
     '● ○ ◆ ◇ ■ □ ▲ △ ▼ ▽ ◎ ￥ ＄ ｜').split(' ');
+
+  // 标题级别下拉：正文 / 一级 / 二级 / 三级
+  function openHeadingPop(anchor) {
+    openPop('<div class="sj-hd-list">' +
+      '<button type="button" data-h="0">正文（去掉标题）</button>' +
+      '<button type="button" data-h="1">一级标题</button>' +
+      '<button type="button" data-h="2">二级标题</button>' +
+      '<button type="button" data-h="3">三级标题</button>' +
+      '</div>', anchor, 170);
+  }
+
+  // 去掉这一行已有的 # 开头
+  function stripHeading() {
+    var el = ta(), s = el.selectionStart, v = el.value;
+    var lineStart = v.lastIndexOf('\n', s - 1) + 1;
+    var lineEnd = v.indexOf('\n', s);
+    if (lineEnd < 0) lineEnd = v.length;
+    var line = v.slice(lineStart, lineEnd).replace(/^\s*#{1,6}\s+/, '');
+    el.value = v.slice(0, lineStart) + line + v.slice(lineEnd);
+    el.selectionStart = el.selectionEnd = lineStart + line.length;
+    el.focus();
+    onInputChange();
+  }
+
+  // 清掉选中范围（没选中就是整行）里的字色 / 底纹 / 下划线标记
+  function stripInlineMark(kind) {
+    var el = ta(), v = el.value, s = el.selectionStart, e = el.selectionEnd;
+    if (s === e) {
+      s = v.lastIndexOf('\n', s - 1) + 1;
+      e = v.indexOf('\n', s);
+      if (e < 0) e = v.length;
+    }
+    var seg = v.slice(s, e);
+    var out = seg
+      .replace(/\{fg:[^{}]{2,40}\}/g, '').replace(/\{\/fg\}/g, '')
+      .replace(/\{bg:[^{}]{2,40}\}/g, '').replace(/\{\/bg\}/g, '');
+    if (kind === 'u') out = out.replace(/\+\+/g, '');
+    if (out === seg) return toast('这里没有可清除的' + (kind === 'bg' ? '底纹' : kind === 'u' ? '下划线' : '字色') + '标记');
+    el.value = v.slice(0, s) + out + v.slice(e);
+    el.selectionStart = el.selectionEnd = s + out.length;
+    el.focus();
+    onInputChange();
+  }
+
+  // 文字颜色 / 底纹的色板
+  var FGS = [
+    ['#e5484d', '红'], ['#f5a524', '橙'], ['#b8860b', '金'], ['#22a06b', '绿'],
+    ['#3b82f6', '蓝'], ['#a855f7', '紫'], ['#14b8a6', '青'], ['#8b93a5', '灰']
+  ];
+  var BGS = [
+    ['#fff3bf', '米黄'], ['#ffe3e3', '浅红'], ['#d3f9d8', '浅绿'],
+    ['#d0ebff', '浅蓝'], ['#e5dbff', '浅紫'], ['#eceef3', '浅灰']
+  ];
+  function openColorPop(anchor, kind) {
+    var isBg = kind === 'bg';
+    var list = isBg ? BGS : FGS;
+    var html = '<div class="sj-swatch-row"><span class="sj-swatch-lab">' + (isBg ? '底纹' : '字色') + '</span>' +
+      list.map(function (c) {
+        return '<button type="button" class="sj-swatch" data-' + (isBg ? 'bgc' : 'fgc') + '="' + c[0] + '" title="' + c[1] + '"' +
+          ' style="' + (isBg ? 'background:' + c[0] : 'color:' + c[0] + ';background:var(--sj-surface-2)') + '">A</button>';
+      }).join('') + '</div>' +
+      '<div class="sj-swatch-row"><span class="sj-swatch-lab"></span>' +
+      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + (isBg ? 'bgc' : 'fgc') + '="">' +
+      (isBg ? '清除底纹' : '恢复默认色') + '</button></div>';
+    openPop(html, anchor, isBg ? 300 : 320);
+  }
 
   function openSymbolPop(anchor) {
     openPop('<div class="sj-symbol-grid">' + SYMBOLS.map(function (c) {
@@ -2073,6 +2158,31 @@
     });
   }
 
+  // 富文本内联标记（Markdown 本身没有下划线/字色/底纹，这里用轻量标记补上）：
+  //   ++下划线++     {fg:#e5484d}字色{/fg}     {bg:#fff3bf}底纹{/bg}
+  // 只处理代码块之外的片段，颜色值做白名单校验，杜绝样式注入
+  var COLOR_OK = /^[#a-zA-Z0-9(),.%\s-]{2,40}$/;
+  function decorateInline(html) {
+    if (!html) return html;
+    var parts = String(html).split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/i);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2) continue;                       // 奇数位是代码块，原样保留
+      parts[i] = parts[i]
+        .replace(/\{fg:([^{}]{2,40})\}([\s\S]*?)\{\/fg\}/g, function (m, c, body) {
+          c = String(c).trim();
+          if (!COLOR_OK.test(c) || /[;'"]/.test(c)) return m;
+          return '<span class="sj-fg" style="color:' + c + '">' + body + '</span>';
+        })
+        .replace(/\{bg:([^{}]{2,40})\}([\s\S]*?)\{\/bg\}/g, function (m, c, body) {
+          c = String(c).trim();
+          if (!COLOR_OK.test(c) || /[;'"]/.test(c)) return m;
+          return '<span class="sj-bg" style="background:' + c + '">' + body + '</span>';
+        })
+        .replace(/\+\+([^<>{}]{1,300}?)\+\+/g, '<u>$1</u>');
+    }
+    return parts.join('');
+  }
+
   function renderPreview() {
     var n = currentNote();
     var text = els['sj-note-input'] ? els['sj-note-input'].value : (n ? n.content : '');
@@ -2104,6 +2214,7 @@
           .replace(/<li>\[ \]\s?/g, '<li class="sj-task"><input type="checkbox" disabled> ')
           .replace(/<li>\[[xX]\]\s?/g, '<li class="sj-task"><input type="checkbox" checked disabled> ');
       }
+      htmlOut = decorateInline(htmlOut);
       box.innerHTML = htmlOut || '<div class="sj-empty">这条笔记还是空的</div>';
       // 正文开头如果又写了一遍和标题一样的一级标题，去掉，别重复两遍
       var firstH1 = box.querySelector('h1');
@@ -2900,6 +3011,9 @@
     h1: function () { prefixLine('# '); },
     h2: function () { prefixLine('## '); },
     h3: function () { prefixLine('### '); },
+    underline: function () { wrapSelection('++', '++', '下划线'); },
+    fg: function () { openColorPop($('#sj-toolbar [data-act="fg"]'), 'fg'); },
+    bg: function () { openColorPop($('#sj-toolbar [data-act="bg"]'), 'bg'); },
     ul: function () { prefixLine('- '); },
     ol: function () { prefixLine('1. '); },
     todo: function () { prefixLine('- [ ] '); },
@@ -3484,11 +3598,38 @@
     });
 
     // 表情 / 提示框 弹层
+    var hdBtn = $('#sj-hd-btn');
+    if (hdBtn) hdBtn.addEventListener('click', function (e) { e.stopPropagation(); openHeadingPop(hdBtn); });
+
     els['sj-pop'].addEventListener('click', function (e) {
       var em = e.target.closest('[data-emoji]');
       if (em) {
         closePop();
         insertAtCursor(em.getAttribute('data-emoji'));
+        return;
+      }
+      var hd = e.target.closest('[data-h]');
+      if (hd) {
+        closePop();
+        var lv = hd.getAttribute('data-h');
+        if (lv === '0') stripHeading();
+        else prefixLine(new Array(Number(lv) + 1).join('#') + ' ');
+        return;
+      }
+      var fgc = e.target.closest('[data-fgc]');
+      if (fgc) {
+        closePop();
+        var col = fgc.getAttribute('data-fgc');
+        if (col) wrapSelection('{fg:' + col + '}', '{/fg}', '文字');
+        else stripInlineMark('fg');                        // 恢复默认色：清掉标记
+        return;
+      }
+      var bgc = e.target.closest('[data-bgc]');
+      if (bgc) {
+        closePop();
+        var bcol = bgc.getAttribute('data-bgc');
+        if (bcol) wrapSelection('{bg:' + bcol + '}', '{/bg}', '文字');
+        else stripInlineMark('bg');
         return;
       }
       var sy = e.target.closest('[data-symbol]');
