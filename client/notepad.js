@@ -490,17 +490,16 @@
     '#sj-note-preview p{margin:.6em 0;}#sj-note-preview ul,#sj-note-preview ol{margin:.5em 0;padding-left:1.4em;}',
     '#sj-note-preview li{margin:.22em 0;}',
     /* 引用块：淡底色 + 左侧彩色竖线，竖线用伪元素画并上下跟内边距对齐，贴在文字两侧 */
-    '#sj-note-preview blockquote{position:relative;margin:.8em 0;padding:7px 12px 7px 16px;border-radius:10px;',
+    /* 竖线直接用左边框画：整条从顶到底，靠 10px 圆角把两头收成弯钩，跟参考图一致 */
+    '#sj-note-preview blockquote{position:relative;margin:.8em 0;padding:8px 14px 8px 18px;border-left:4px solid var(--sj-accent);border-radius:10px;',
     'color:var(--sj-text-2);background:rgba(124,156,255,.09);}',
-    /* 竖线做成两头圆的小胶囊：从底色块里上下各缩进 5px，不顶到边 */
-    '#sj-note-preview blockquote::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:4px;border-radius:999px;background:var(--sj-accent);}',
     /* 按内容上色：提示蓝 / 功能紫 / 警告琥珀 / 完成绿 / 错误红 / 引用青，底色跟着竖线走 */
-    '#sj-note-preview blockquote.sj-q-tip,#sj-note-preview blockquote.sj-q-tip::before{--sj-q:#4c8dff;}',
-    '#sj-note-preview blockquote.sj-q-func,#sj-note-preview blockquote.sj-q-func::before{--sj-q:#a855f7;}',
-    '#sj-note-preview blockquote.sj-q-warn,#sj-note-preview blockquote.sj-q-warn::before{--sj-q:#f5a524;}',
-    '#sj-note-preview blockquote.sj-q-ok,#sj-note-preview blockquote.sj-q-ok::before{--sj-q:#22c55e;}',
-    '#sj-note-preview blockquote.sj-q-err,#sj-note-preview blockquote.sj-q-err::before{--sj-q:#ef4444;}',
-    '#sj-note-preview blockquote.sj-q-cite,#sj-note-preview blockquote.sj-q-cite::before{--sj-q:#14b8a6;}',
+    '#sj-note-preview blockquote.sj-q-tip{--sj-q:#4c8dff;}',
+    '#sj-note-preview blockquote.sj-q-func{--sj-q:#a855f7;}',
+    '#sj-note-preview blockquote.sj-q-warn{--sj-q:#f5a524;}',
+    '#sj-note-preview blockquote.sj-q-ok{--sj-q:#22c55e;}',
+    '#sj-note-preview blockquote.sj-q-err{--sj-q:#ef4444;}',
+    '#sj-note-preview blockquote.sj-q-cite{--sj-q:#14b8a6;}',
     /* 底色直接写 rgba（不用 color-mix，老 WebView 也认） */
     '#sj-note-preview blockquote.sj-q-tip{background:rgba(76,141,255,.09);}',
     '#sj-note-preview blockquote.sj-q-func{background:rgba(168,85,247,.09);}',
@@ -509,9 +508,9 @@
     '#sj-note-preview blockquote.sj-q-err{background:rgba(239,68,68,.09);}',
     '#sj-note-preview blockquote.sj-q-cite{background:rgba(20,184,166,.09);}',
     /* 没图标/关键词的普通引用：统一淡灰，不参与彩色轮换 */
-    '#sj-note-preview blockquote.sj-q-plain,#sj-note-preview blockquote.sj-q-plain::before{--sj-q:#8b93a5;}',
+    '#sj-note-preview blockquote.sj-q-plain{--sj-q:#8b93a5;}',
     '#sj-note-preview blockquote.sj-q-plain{background:rgba(139,147,165,.13);}',
-    '#sj-note-preview blockquote[class*="sj-q-"]::before{background:var(--sj-q);}',
+    '#sj-note-preview blockquote[class*="sj-q-"]{border-left-color:var(--sj-q);}',
     /* 引用块的竖线只贴住文字：首尾子元素的外边距归零，块内段落间距也收紧 */
     '#sj-note-preview blockquote>:first-child{margin-top:0;}#sj-note-preview blockquote>:last-child{margin-bottom:0;}',
     '#sj-note-preview blockquote>p{margin:.35em 0;}',
