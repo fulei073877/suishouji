@@ -25,6 +25,7 @@ suishouji/
 │   ├── notepad.js         # 核心脚本：悬浮按钮 + 面板 + 编辑器 + 设置（单文件，无构建）
 │   ├── index.html         # 独立整页版（打开根路径看到的就是它）
 │   ├── share.html         # 单篇分享页（/s/<分享码>，左侧目录 + 右侧文章，只读）
+│   ├── 404.html           # 未知路径的 404 提示页
 │   ├── icon.svg           # 站点图标（/icon.svg、/favicon.ico 都由服务端给）
 │   └── demo.html          # 联调页：模拟 Sun-Panel 背景，验证「悬浮按钮」形态
 ├── server/
@@ -485,6 +486,7 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | GET | `/api/share/:shareId` | **无需登录**，只返回 `{title,content,updatedAt}` |
 | GET | `/s/:shareId` | 分享页（`client/share.html`） |
 | GET | `/icon.svg`、`/favicon.ico` | 站点图标 |
+| GET | 其它未知路径 | 返回 404 提示页（`client/404.html`，状态 404）；未知 `/api/*` 仍返回 JSON 404 |
 | GET | `/api/health` | 健康检查 |
 
 ## 九、安全建议

@@ -35,7 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const PORT = Number(process.env.PORT || 8099);
 const HOST = process.env.HOST || '0.0.0.0';
 const APP_DIR = __dirname;
@@ -518,6 +518,24 @@ function serveFile(res, req, file, type, notFoundMsg) {
   });
 }
 
+// 未知页面：返回统一的 404 页面（接口请求仍走 JSON 404）
+function serve404Page(res, req) {
+  const file = path.join(APP_DIR, '..', 'client', '404.html');
+  fs.readFile(file, (err, buf) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('404 Not Found');
+      return;
+    }
+    res.writeHead(404, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...corsHeaders(req),
+    });
+    res.end(buf);
+  });
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -584,6 +602,12 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/' || pathname === '/index.html') {
     return serveFile(res, req, path.join(APP_DIR, '..', 'client', 'index.html'),
       'text/html; charset=utf-8', '程序页面不存在，直接注入 /notepad.js 也可以');
+  }
+
+  // 404 提示页（直接访问 /404.html 时正常打开，状态 200）
+  if (pathname === '/404.html' || pathname === '/404') {
+    return serveFile(res, req, path.join(APP_DIR, '..', 'client', '404.html'),
+      'text/html; charset=utf-8', '404 页面不存在');
   }
 
   // 手机 app 入口：先填服务器地址 + 密码，再载入完整的随手记
@@ -1069,7 +1093,9 @@ const server = http.createServer(async (req, res) => {
   // 公开读取：只给标题 + 正文，不给作者、不给其它笔记
   if (pathname.startsWith('/api/share/')) return send(res, req, 404, { error: '这个分享链接已失效' });
 
-  return send(res, req, 404, { error: '接口不存在' });
+  // 未知接口仍返回 JSON；未知页面返回 404 页面
+  if (pathname.startsWith('/api/')) return send(res, req, 404, { error: '接口不存在' });
+  return serve404Page(res, req);
 });
 
 server.listen(PORT, HOST, () => {
