@@ -420,6 +420,12 @@
     '#sj-pop .sj-pop-btn{width:100%;padding:9px 10px;border:1px solid rgba(124,156,255,.42);border-radius:8px;',
     'background:rgba(124,156,255,.16);color:var(--sj-text);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;}',
     '#sj-pop .sj-pop-btn:hover{background:rgba(124,156,255,.26);border-color:rgba(124,156,255,.62);}',
+    '#sj-pop .sj-pop-form textarea{width:100%;box-sizing:border-box;min-height:168px;max-height:46vh;padding:8px 9px;',
+    'border:1px solid var(--sj-border);border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);',
+    'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:12.5px;line-height:1.6;',
+    'outline:0;resize:vertical;}',
+    '#sj-pop .sj-pop-form textarea:focus{border-color:var(--sj-accent);}',
+    '#sj-pop .sj-pop-tip{font-size:11px;color:var(--sj-text-3);line-height:1.5;}',
     '#sj-pop .sj-pop-actions{display:flex;gap:8px;margin-top:2px;}',
     '#sj-pop .sj-pop-ok{flex:1;padding:8px 10px;border:0;border-radius:8px;background:var(--sj-accent);color:#fff;',
     'font-size:12.5px;font-family:inherit;cursor:pointer;}',
@@ -1835,6 +1841,36 @@
   function escAttr(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
       .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // 点「网」按钮先弹一个小表单，粘 HTML 再插入
+  function openWebPop(anchor) {
+    var el = ta();
+    var sel = el && el.selectionStart !== el.selectionEnd ? el.value.slice(el.selectionStart, el.selectionEnd) : '';
+    openPop(
+      '<div class="sj-pop-form">' +
+      '<label>HTML 代码（预览里直接渲染成网页）</label>' +
+      '<textarea id="sj-web-code" spellcheck="false" placeholder="' +
+      esc('<div style="padding:14px 16px;background:#f2f6ff;border-radius:10px">\n  <b>网页效果</b>\n  <p style="margin:6px 0 0;color:#5a6480">这里写 HTML</p>\n</div>') +
+      '">' + esc(sel) + '</textarea>' +
+      '<div class="sj-pop-actions"><button type="button" class="sj-pop-ok" data-web-ok>插入网页</button></div>' +
+      '<div class="sj-pop-tip">样式、表格、图片、&lt;script&gt; 都能用；高度自动贴合内容</div>' +
+      '</div>', anchor, 320);
+    setTimeout(function () {
+      var f = $('#sj-web-code');
+      if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+    }, 30);
+  }
+
+  function doInsertWeb() {
+    var f = $('#sj-web-code');
+    var code = f ? f.value.trim() : '';
+    closePop();
+    if (!code) { insertWebDemo(); return; }
+    var el = ta(), s0 = el.selectionStart;
+    var pre = el.value.slice(0, s0);
+    var lead = (!pre || /\n\n$/.test(pre)) ? '' : (/\n$/.test(pre) ? '\n' : '\n\n');
+    insertAtCursor(lead + '```web\n' + code + '\n```\n');
   }
 
   function insertWebDemo() {
@@ -3314,7 +3350,7 @@
     strike: function () { wrapSelection('~~', '~~', '删除线'); },
     code: function () { wrapSelection('`', '`', '代码'); },
     codeblock: function () { wrapSelection('\n```\n', '\n```\n', '代码'); },
-    web: function () { insertWebDemo(); },
+    web: function () { openWebPop($('#sj-toolbar [data-act="web"]')); },
     h1: function () { prefixLine('# '); },
     h2: function () { prefixLine('## '); },
     h3: function () { prefixLine('### '); },
@@ -3983,6 +4019,7 @@
         insertCallout(cl.getAttribute('data-callout'));
         return;
       }
+      if (e.target.closest('[data-web-ok]')) { doInsertWeb(); return; }
       if (e.target.closest('[data-link-ok]')) { doInsertLink(); return; }
       if (e.target.closest('[data-img-upload]')) { closePop(); pickImage(); return; }
       if (e.target.closest('[data-img-url-ok]')) { doInsertImageUrl(); return; }
@@ -4044,6 +4081,9 @@
     });
 
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target && e.target.id === 'sj-web-code') {
+        e.preventDefault(); doInsertWeb(); return;
+      }
       if (e.key === 'Escape' && els['sj-pop'] && els['sj-pop'].classList.contains('sj-open')) {
         closePop();
         e.stopPropagation();
