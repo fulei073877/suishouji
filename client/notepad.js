@@ -68,6 +68,7 @@
     notesReq: null,          // 在途的「拉笔记列表」请求，防止首屏并发拉两次
     foldInit: false,         // 首屏/登录后是否已按「全部收起」初始化过折叠状态
     currentId: null,
+    landing: false,          // 刚登录/刚进页面：先不开任何笔记，等用户自己点
     token: LSX.getItem(LS.token) || '',
     user: LSX.getItem(LS.user) || '',
     dirty: false,
@@ -335,6 +336,23 @@
     '.sj-body.sj-editing .sj-edit-chip{display:inline-flex;}',
     '.sj-dark .sj-edit-chip{color:#f0b447;}',
     '.sj-body.sj-mv .sj-edit-chip{display:none!important;}',
+    '.sj-body.sj-no-note .sj-edit-chip{display:none!important;}',
+    /* 没打开笔记时的引导卡 */
+    '.sj-blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 10px;}',
+    '.sj-blank[hidden]{display:none;}',
+    '.sj-blank b{font-size:14px;font-weight:600;color:var(--sj-text-2);}',
+    '.sj-blank span{font-size:12.5px;color:var(--sj-text-3);}',
+    '.sj-blank-new{margin-top:4px;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 14px;',
+    'border:1px solid rgba(124,156,255,.45);border-radius:9px;background:rgba(124,156,255,.14);color:var(--sj-text);',
+    'font-size:12.5px;font-family:inherit;cursor:pointer;}',
+    '.sj-blank-new:hover{background:rgba(124,156,255,.24);}',
+    /* 工具栏里的文字型工具（符号） */
+    '.sj-tool.sj-tool-txt{font-size:15px;font-weight:600;line-height:1;}',
+    '#sj-pop .sj-symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:232px;overflow-y:auto;}',
+    '#sj-pop .sj-symbol-grid button{font-size:16px;line-height:1;padding:6px 0;border:0;background:none;border-radius:6px;',
+    'cursor:pointer;color:var(--sj-text);}',
+    '#sj-pop .sj-symbol-grid button:hover{background:var(--sj-surface-2);}',
+    '.sj-btn:disabled,.sj-seg button:disabled{opacity:.4;cursor:default;}',
     '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;border-radius:12px;background:var(--sj-bg-solid);',
     'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);}',
     '#sj-pop.sj-open{display:block;}',
@@ -723,12 +741,18 @@
       '        <button class="sj-tool" data-act="codeblock" title="代码块">' + icon('codeblock', 17) + '</button>',
       '        <span class="sj-div"></span>',
       '        <button class="sj-tool" data-act="emoji" title="表情">' + icon('emoji', 17) + '</button>',
+      '        <button class="sj-tool sj-tool-txt" data-act="symbol" title="符号：箭头、序号、特殊字符">※</button>',
       '        <button class="sj-tool" data-act="callout" title="提示 / 警告框">' + icon('warn', 17) + '</button>',
       '        <button class="sj-tool" data-act="note" title="注释">' + icon('comment', 17) + '</button>',
       '        <button class="sj-tool" data-act="divider" title="分割线">' + icon('divider', 17) + '</button>',
       '        <button class="sj-tool" data-act="clear" title="清除样式（先选中文字）">' + icon('eraser', 17) + '</button>',
       '      </div>',
       '      <div class="sj-edit-wrap">',
+      '        <div class="sj-blank" id="sj-blank" hidden>',
+      '          <b>还没打开笔记</b>',
+      '          <span>从左边挑一篇，或者新建一篇开始写</span>',
+      '          <button type="button" class="sj-blank-new" id="sj-blank-new">' + icon('plus', 15) + '新建笔记</button>',
+      '        </div>',
       '        <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
       '        <div id="sj-note-preview" hidden></div>',
       '      </div>',
@@ -867,7 +891,7 @@
   function cacheEls() {
     ['sj-note-fab', 'sj-note-mask', 'sj-note-panel', 'sj-list', 'sj-search', 'sj-note-title', 'sj-note-input',
       'sj-note-preview', 'sj-count', 'sj-state-text', 'sj-state-dot', 'sj-user-label', 'sj-login-text', 'sj-toast',
-      'sj-list-tip',
+      'sj-list-tip', 'sj-blank',
       'sj-login-modal', 'sj-del-modal', 'sj-side', 'sj-toggle-side', 'sj-side-close', 'sj-side-scrim', 'sj-body', 'sj-login-btn', 'sj-toolbar', 'sj-copy-seed',
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
@@ -1503,6 +1527,7 @@
   }
 
   function renderList() {
+    hideListTip();     // 列表重画时先收掉「完整标题」浮层，否则拖完会留一个白框
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
@@ -1647,6 +1672,24 @@
     // 有内容的笔记（= 已经保存过的文档）默认看预览；空白新笔记直接进编辑
     setMode(text.trim() ? 'preview' : 'edit');
     paintShareState(n);
+    // 一篇都没打开：标题、正文、工具栏都收起，只留一张引导卡
+    var has = !!n;
+    els['sj-note-title'].disabled = !has;
+    els['sj-note-title'].placeholder = has ? '标题' : '还没打开笔记';
+    ['sj-save-btn', 'sj-share-btn', 'sj-del-btn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.disabled = !has;
+    });
+    var modeBtn = document.getElementById('sj-mode-btn');
+    if (modeBtn) modeBtn.disabled = !has;
+    if (!has) {
+      els['sj-note-input'].hidden = true;
+      els['sj-note-preview'].hidden = true;
+      els['sj-toolbar'].style.display = 'none';
+    }
+    if (els['sj-blank']) els['sj-blank'].hidden = has;
+    // 没打开笔记就别显示「编辑中」，不然像已经在一篇空白笔记里
+    if (els['sj-body']) els['sj-body'].classList.toggle('sj-no-note', !has);
   }
 
   // 这篇有没有分享出去：按钮高亮 + 提示文字
@@ -1792,8 +1835,9 @@
     pop.style.width = (width || 300) + 'px';
     pop.classList.add('sj-open');
     var r = anchor.getBoundingClientRect();
-    var w = width || 300;
-    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 12));
+    // 用真实占位宽度（含内边距和边框）来夹位置，否则手机上右边会顶出屏幕
+    var pw = pop.offsetWidth || (width || 300);
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
     pop.style.left = left + 'px';
     pop.style.top = '0px';
     var ph = pop.offsetHeight;                 // 先量高度，再决定放下方还是翻到上方
@@ -1801,6 +1845,19 @@
     var above = r.top - ph - 6;
     var top = (below + ph > window.innerHeight - 8 && above > 8) ? above : below;
     pop.style.top = Math.max(8, Math.min(top, window.innerHeight - ph - 8)) + 'px';
+  }
+
+  // 符号面板：箭头、序号、标点、特殊字符，按常用程度排
+  var SYMBOLS = ('→ ← ↑ ↓ ↔ ⇒ ⇐ ⇔ ↗ ↘ ★ ☆ ✦ ✧ ✓ ✔ ✗ ✘ ※ ' +
+    '① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ · • ‥ … — – § ¶ ' +
+    '° ℃ ℉ ± × ÷ ≈ ≠ ≤ ≥ ∞ √ π ‰ ' +
+    '「 」 『 』 【 】 〔 〕 《 》 〈 〉 ' +
+    '● ○ ◆ ◇ ■ □ ▲ △ ▼ ▽ ◎ ￥ ＄ ｜').split(' ');
+
+  function openSymbolPop(anchor) {
+    openPop('<div class="sj-symbol-grid">' + SYMBOLS.map(function (c) {
+      return '<button type="button" data-symbol="' + c + '">' + c + '</button>';
+    }).join('') + '</div>', anchor, 320);
   }
 
   function openEmojiPop(anchor) {
@@ -2169,7 +2226,9 @@
         renderList();
         var alive = state.notes.some(function (n) { return n.id === state.currentId; });
         if (!alive) {
-          if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
+          // 刚进来那一下不替用户打开笔记，列表出来就停在这儿
+          if (state.landing) { state.currentId = null; paintEditor(); }
+          else if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
           else { state.currentId = null; paintEditor(); }
         }
       });
@@ -2235,6 +2294,7 @@
 
   function selectNote(id, opts) {
     opts = opts || {};
+    state.landing = false;     // 用户自己点了笔记，后面就按正常逻辑走
     state.currentId = id;
     state.dirty = false;
     paintEditor();
@@ -2631,6 +2691,7 @@
   // 登录后：先把本地草稿推到服务器，再拉服务器列表
   function afterLogin() {
     state.foldInit = false;      // 登录进来重新按「全部收起」初始化一次
+    state.landing = true;        // 登录进来先不打开任何笔记
     var locals = readLocalNotes().filter(function (n) {
       return String(n.id).indexOf('local_') === 0 && (n.content || n.title);
     });
@@ -2850,6 +2911,7 @@
     image: function () { openImagePop($('#sj-toolbar [data-act="image"]')); },
     table: function () { insertTable(); },
     emoji: function () { openEmojiPop($('#sj-toolbar [data-act="emoji"]')); },
+    symbol: function () { openSymbolPop($('#sj-toolbar [data-act="symbol"]')); },
     callout: function () { openCalloutPop($('#sj-toolbar [data-act="callout"]')); },
     note: function () { insertNote(); },
     divider: function () { insertDivider(); },
@@ -2880,12 +2942,12 @@
     if (state.token) setUserLabel();   // 每次打开按现在的时辰刷新问候语
     if (isMobile()) setView(state.view || 'list');
     if (!state.notes.length) loadNotes().then(function () {
-      if (!state.currentId) {
+      if (!state.currentId && !state.landing) {
         if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
         else if (!isMobile()) newNote();
       }
     });
-    else if (!currentNote()) {
+    else if (!currentNote() && !state.landing) {
       if (state.notes.length) selectNote(state.notes[0].id, { keepView: true });
       else if (!isMobile()) newNote();
     }
@@ -2917,7 +2979,8 @@
     if (els['sj-note-fab']) els['sj-note-fab'].addEventListener('click', openPanel);
     els['sj-note-mask'].addEventListener('click', closePanel);
     $('#sj-close-btn').addEventListener('click', closePanel);
-    $('#sj-new-btn').addEventListener('click', function () {
+    // 新建入口（侧栏按钮 / 空白引导卡里的按钮，共用一套流程）
+    function startNewNote() {
       // 点「新建笔记」先弹窗选放哪个文件夹（没登录 / 还没建过文件夹就直接建，不挡路）
       if (!state.token || !state.folders.length) return newNote('');
       var cur = state.lastNewFid && folderById(state.lastNewFid) ? state.lastNewFid : '';
@@ -2926,7 +2989,9 @@
         state.lastNewFid = fid;
         newNote(fid);
       });
-    });
+    }
+    $('#sj-new-btn').addEventListener('click', startNewNote);
+    if ($('#sj-blank-new')) $('#sj-blank-new').addEventListener('click', startNewNote);
 
     els['sj-search'].addEventListener('input', function (e) {
       state.query = e.target.value;
@@ -3299,6 +3364,8 @@
       if (!item) return hideListTip();
       var tEl = item.querySelector('.sj-item-title');
       if (!tEl) return hideListTip();
+      // 标题没被截断就不用浮层，不然没事就冒一个白框
+      if (tEl.scrollWidth <= tEl.clientWidth + 1) return hideListTip();
       showListTip(item, tEl.textContent);
     });
     els['sj-list'].addEventListener('mouseleave', hideListTip);
@@ -3425,6 +3492,12 @@
       if (em) {
         closePop();
         insertAtCursor(em.getAttribute('data-emoji'));
+        return;
+      }
+      var sy = e.target.closest('[data-symbol]');
+      if (sy) {
+        closePop();
+        insertAtCursor(sy.getAttribute('data-symbol'));
         return;
       }
       var cl = e.target.closest('[data-callout]');
@@ -3576,6 +3649,8 @@
           setTimeout(openSetup, 500);
         }
       });
+      // 进页面默认不打开任何笔记：只把列表拉回来，等用户自己点一篇
+      state.landing = true;
       // 静默预热：拉一次列表，保证打开面板即有内容（没登录就走本地）
       loadNotes();
       // 独立版：页面一打开就把面板铺出来，不用点图标
