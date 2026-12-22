@@ -359,7 +359,6 @@
     '.sj-wel-row em{font-style:normal;font-size:11px;color:var(--sj-text-3);flex:0 0 auto;}',
     '.sj-wel-row i{font-style:normal;font-size:10.5px;color:var(--sj-text-3);flex:0 0 auto;',
     'border:1px solid var(--sj-border);border-radius:5px;padding:1px 5px;}',
-    '.sj-wel-tip{margin-top:auto;padding-top:18px;font-size:11.5px;color:var(--sj-text-3);}',
     '.sj-wel .sj-blank-new{margin-top:0;}',
     // 欢迎页上摆着「还没打开笔记」的标题框和一排禁用按钮太乱：整行收起，手机只留返回
     '.sj-body.sj-no-note .sj-title-row{display:none;}',
@@ -861,7 +860,6 @@
       '            <div class="sj-wel-title">最近编辑</div>',
       '            <div class="sj-wel-list" id="sj-wel-list"></div>',
       '          </div>',
-      '          <div class="sj-wel-tip" id="sj-wel-tip">左边列表里选一篇也可以</div>',
       '        </div>',
       '        <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
       '        <div id="sj-note-preview" hidden></div>',
@@ -1825,8 +1823,6 @@
     sub.textContent = noteCount
       ? '共 ' + noteCount + ' 篇笔记' + (folders ? ' · ' + folders + ' 个文件夹' : '') + (mob ? '' : ' · 挑一篇继续，或新建一篇')
       : '还没有笔记，点下面新建第一篇';
-    var tip = document.getElementById('sj-wel-tip');
-    if (tip) tip.textContent = mob ? '点左上角返回，可以看笔记列表' : '左边列表里选一篇也可以';
     if (!wrap || !list) return;
     var recent = state.notes.slice()
       .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); })
