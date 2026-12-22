@@ -58,7 +58,8 @@
     }
   })();
 
-  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order', fold: 'sj_note_folders', folders: 'sj_note_folder_list' };
+  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order',
+    fold: 'sj_note_folders', folders: 'sj_note_folder_list', colors: 'sj_note_colors' };
   var dragState = { id: null, fid: null, folderTarget: null, noteTarget: null, justDragged: false };
   var state = {
     notes: [],
@@ -361,6 +362,11 @@
     'font-size:13px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;font-family:inherit;}',
     '#sj-pop .sj-swatch:hover{filter:brightness(1.06);transform:translateY(-1px);}',
     '#sj-pop .sj-swatch-clear{width:auto;padding:0 8px;font-size:11.5px;color:var(--sj-text-2);background:var(--sj-surface-2);}',
+    '#sj-pop .sj-color-input{width:34px;height:26px;padding:0;border:1px solid var(--sj-border);border-radius:7px;',
+    'background:var(--sj-surface-2);cursor:pointer;}',
+    '#sj-pop .sj-color-input::-webkit-color-swatch-wrapper{padding:2px;}',
+    '#sj-pop .sj-color-input::-webkit-color-swatch{border:0;border-radius:5px;}',
+    '#sj-pop .sj-color-input::-moz-color-swatch{border:0;border-radius:5px;}',
     '#sj-pop .sj-symbol-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:232px;overflow-y:auto;}',
     '#sj-pop .sj-symbol-grid button{font-size:16px;line-height:1;padding:6px 0;border:0;background:none;border-radius:6px;',
     'cursor:pointer;color:var(--sj-text);}',
@@ -1911,27 +1917,67 @@
     onInputChange();
   }
 
-  // 文字颜色 / 底纹的色板
+  // 文字颜色 / 底纹的色板（12 色字色、9 色底纹），另给自定义取色和最近使用
   var FGS = [
-    ['#e5484d', '红'], ['#f5a524', '橙'], ['#b8860b', '金'], ['#22a06b', '绿'],
-    ['#3b82f6', '蓝'], ['#a855f7', '紫'], ['#14b8a6', '青'], ['#8b93a5', '灰']
+    ['#e5484d', '红'], ['#f76808', '橙'], ['#f5a524', '琥珀'], ['#b8860b', '金黄'],
+    ['#22a06b', '绿'], ['#14b8a6', '青'], ['#3b82f6', '蓝'], ['#2563eb', '深蓝'],
+    ['#6366f1', '靛蓝'], ['#a855f7', '紫'], ['#d6409f', '玫红'], ['#8b93a5', '灰']
   ];
   var BGS = [
-    ['#fff3bf', '米黄'], ['#ffe3e3', '浅红'], ['#d3f9d8', '浅绿'],
-    ['#d0ebff', '浅蓝'], ['#e5dbff', '浅紫'], ['#eceef3', '浅灰']
+    ['#fff3bf', '米黄'], ['#ffe8cc', '浅橙'], ['#ffe3e3', '浅红'], ['#ffdeeb', '浅粉'],
+    ['#d3f9d8', '浅绿'], ['#c3fae8', '浅青'], ['#d0ebff', '浅蓝'], ['#e5dbff', '浅紫'],
+    ['#eceef3', '浅灰']
   ];
+
+  // 最近用过的颜色：每种最多留 8 个，存在本机
+  function readColorHist() {
+    try { return JSON.parse(LSX.getItem(LS.colors) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function pushColorHist(kind, color) {
+    try {
+      var h = readColorHist();
+      var arr = (h[kind] || []).filter(function (c) { return c !== color; });
+      arr.unshift(color);
+      h[kind] = arr.slice(0, 8);
+      LSX.setItem(LS.colors, JSON.stringify(h));
+    } catch (e) {}
+  }
+
+  // 把颜色套到选中的字上，并记进「最近」
+  function applyPickedColor(kind, color) {
+    color = String(color || '').trim();
+    if (!COLOR_OK.test(color) || /[;'"]/.test(color)) return toast('这个颜色值不能用');
+    if (kind === 'bg') wrapSelection('{bg:' + color + '}', '{/bg}', '文字');
+    else wrapSelection('{fg:' + color + '}', '{/fg}', '文字');
+    pushColorHist(kind, color);
+  }
+
   function openColorPop(anchor, kind) {
     var isBg = kind === 'bg';
+    var attr = isBg ? 'bgc' : 'fgc';
     var list = isBg ? BGS : FGS;
+    function swatch(c, title, extra) {
+      return '<button type="button" class="sj-swatch' + (extra || '') + '" data-' + attr + '="' + c + '" title="' + (title || c) + '"' +
+        ' style="' + (isBg ? 'background:' + c : 'color:' + c + ';background:var(--sj-surface-2)') + '">A</button>';
+    }
     var html = '<div class="sj-swatch-row"><span class="sj-swatch-lab">' + (isBg ? '底纹' : '字色') + '</span>' +
-      list.map(function (c) {
-        return '<button type="button" class="sj-swatch" data-' + (isBg ? 'bgc' : 'fgc') + '="' + c[0] + '" title="' + c[1] + '"' +
-          ' style="' + (isBg ? 'background:' + c[0] : 'color:' + c[0] + ';background:var(--sj-surface-2)') + '">A</button>';
-      }).join('') + '</div>' +
+      list.map(function (c) { return swatch(c[0], c[1]); }).join('') + '</div>';
+
+    var hist = readColorHist()[kind] || [];
+    if (hist.length) {
+      html += '<div class="sj-swatch-row"><span class="sj-swatch-lab">最近</span>' +
+        hist.map(function (c) { return swatch(c, '最近用过的 ' + c); }).join('') + '</div>';
+    }
+
+    // 自定义任意颜色：系统取色器选的色立刻套到选中的字上
+    html += '<div class="sj-swatch-row"><span class="sj-swatch-lab">自定义</span>' +
+      '<input type="color" class="sj-color-input" data-kind="' + kind + '" value="' + (isBg ? '#fff3bf' : '#e5484d') + '" title="点这里自己挑颜色">' +
+      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + attr + '-custom="1">套用</button></div>' +
       '<div class="sj-swatch-row"><span class="sj-swatch-lab"></span>' +
-      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + (isBg ? 'bgc' : 'fgc') + '="">' +
+      '<button type="button" class="sj-swatch sj-swatch-clear" data-' + attr + '="">' +
       (isBg ? '清除底纹' : '恢复默认色') + '</button></div>';
-    openPop(html, anchor, isBg ? 300 : 320);
+
+    openPop(html, anchor, isBg ? 320 : 336);
   }
 
   function openSymbolPop(anchor) {
@@ -3601,6 +3647,15 @@
     var hdBtn = $('#sj-hd-btn');
     if (hdBtn) hdBtn.addEventListener('click', function (e) { e.stopPropagation(); openHeadingPop(hdBtn); });
 
+    // 系统取色器选完色，直接套用（有的浏览器只在关闭取色器时才触发 change）
+    els['sj-pop'].addEventListener('change', function (e) {
+      var inp = e.target;
+      if (!inp || !inp.classList || !inp.classList.contains('sj-color-input')) return;
+      var kind = inp.getAttribute('data-kind') === 'bg' ? 'bg' : 'fg';
+      closePop();
+      applyPickedColor(kind, inp.value);
+    });
+
     els['sj-pop'].addEventListener('click', function (e) {
       var em = e.target.closest('[data-emoji]');
       if (em) {
@@ -3616,11 +3671,20 @@
         else prefixLine(new Array(Number(lv) + 1).join('#') + ' ');
         return;
       }
+      if (e.target.closest('[data-fgc-custom]') || e.target.closest('[data-bgc-custom]')) {
+        var isBgCustom = !!e.target.closest('[data-bgc-custom]');
+        var inp = els['sj-pop'].querySelector('.sj-color-input');
+        var picked = inp ? inp.value : '';
+        if (!picked) return toast('先点左边的取色方块挑个颜色');
+        closePop();
+        applyPickedColor(isBgCustom ? 'bg' : 'fg', picked);
+        return;
+      }
       var fgc = e.target.closest('[data-fgc]');
       if (fgc) {
         closePop();
         var col = fgc.getAttribute('data-fgc');
-        if (col) wrapSelection('{fg:' + col + '}', '{/fg}', '文字');
+        if (col) { applyPickedColor('fg', col); }
         else stripInlineMark('fg');                        // 恢复默认色：清掉标记
         return;
       }
@@ -3628,7 +3692,7 @@
       if (bgc) {
         closePop();
         var bcol = bgc.getAttribute('data-bgc');
-        if (bcol) wrapSelection('{bg:' + bcol + '}', '{/bg}', '文字');
+        if (bcol) applyPickedColor('bg', bcol);
         else stripInlineMark('bg');
         return;
       }
