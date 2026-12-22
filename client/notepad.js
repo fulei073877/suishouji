@@ -320,6 +320,21 @@
     '.sj-light .sj-seg button.sj-exit{color:#8a5c07;}',
 
     '.sj-edit-wrap{flex:1 1 auto;min-height:0;display:flex;padding:0 16px 10px;gap:0;}',
+    /* 编辑态：写字的地方变成一张更白的纸，带淡边框和轻投影，跟预览区分 */
+    '.sj-body.sj-editing .sj-edit-wrap{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:12px;',
+    'padding:8px 14px 6px;box-shadow:0 2px 12px rgba(16,22,45,.07);margin-bottom:2px;}',
+    '.sj-body.sj-editing #sj-note-title{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:9px;',
+    'padding:4px 10px;box-shadow:0 1px 4px rgba(16,22,45,.05);}',
+    '.sj-body.sj-editing .sj-foot{opacity:.72;}',
+    '.sj-dark.sj-body.sj-editing .sj-edit-wrap{background:rgba(255,255,255,.05);border-color:rgba(124,156,255,.34);',
+    'box-shadow:0 2px 10px rgba(0,0,0,.28);}',
+    '.sj-dark.sj-body.sj-editing #sj-note-title{background:rgba(255,255,255,.06);border-color:rgba(124,156,255,.34);}',
+    /* 「编辑中」小标：只在编辑态出现，手机上不占地方 */
+    '.sj-edit-chip{display:none;flex:0 0 auto;align-items:center;height:22px;padding:0 8px;border-radius:999px;',
+    'background:rgba(255,176,32,.16);color:#8a5c07;font-size:11.5px;font-weight:600;letter-spacing:.2px;}',
+    '.sj-body.sj-editing .sj-edit-chip{display:inline-flex;}',
+    '.sj-dark .sj-edit-chip{color:#f0b447;}',
+    '.sj-body.sj-mv .sj-edit-chip{display:none!important;}',
     '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;border-radius:12px;background:var(--sj-bg-solid);',
     'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);}',
     '#sj-pop.sj-open{display:block;}',
@@ -682,6 +697,7 @@
       '      <div class="sj-title-row">',
       '        <button class="sj-btn sj-icon-only sj-back" id="sj-back-btn" title="返回笔记列表">' + icon('back', 18) + '</button>',
       '        <input id="sj-note-title" placeholder="标题" maxlength="200">',
+      '        <span class="sj-edit-chip" id="sj-edit-chip">编辑中</span>',
       '        <div class="sj-seg">',
       '          <button id="sj-mode-btn" data-mode="edit" class="sj-on">' + icon('pencil', 14) + '编辑</button>',
       '        </div>',
@@ -1648,6 +1664,8 @@
     var editing = mode === 'edit';
     els['sj-note-input'].hidden = !editing;
     els['sj-note-preview'].hidden = editing;
+    // 编辑态给整页挂个标记：写字的区域抬成一张白纸，和预览一眼分得开
+    if (els['sj-body']) els['sj-body'].classList.toggle('sj-editing', editing);
     els['sj-toolbar'].style.display = editing ? '' : 'none';
     // 编辑与预览合并成一个按钮：预览态显示「编辑」，编辑态显示「完成」（电脑、手机一致）
     var btn = document.getElementById('sj-mode-btn');
