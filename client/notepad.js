@@ -383,20 +383,30 @@
     '#sj-pop{position:fixed;z-index:10003;display:none;padding:8px;border-radius:12px;background:var(--sj-bg-solid);',
     'border:1px solid var(--sj-border);box-shadow:var(--sj-shadow);}',
     '#sj-pop.sj-open{display:block;}',
-    '#sj-pop .sj-emoji-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 6px;margin-bottom:2px;border-bottom:1px solid var(--sj-border);}',
-    '#sj-pop .sj-emoji-tab{flex:0 0 auto;padding:4px 9px;border:1px solid transparent;border-radius:999px;background:none;',
-    'color:var(--sj-text-2);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap;}',
-    '#sj-pop .sj-emoji-tab:hover{background:var(--sj-surface-2);}',
-    '#sj-pop .sj-emoji-tab.sj-on{background:rgba(124,156,255,.16);border-color:rgba(124,156,255,.4);color:var(--sj-text);font-weight:600;}',
-    '#sj-pop .sj-emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;grid-auto-rows:30px;',
-    'max-height:382px;overflow-y:auto;overscroll-behavior:contain;cursor:grab;}',
+    '#sj-pop .sj-ecat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;',
+    'padding:0 2px 6px;margin-bottom:4px;border-bottom:1px solid var(--sj-border);position:relative;}',
+    '#sj-pop .sj-ecat-btn{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border:1px solid var(--sj-border);',
+    'border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;cursor:pointer;}',
+    '#sj-pop .sj-ecat-btn:hover{border-color:rgba(124,156,255,.5);}',
+    '#sj-pop .sj-ecat-btn i{font-style:normal;font-size:10px;color:var(--sj-text-2);}',
+    '#sj-pop .sj-ecat-count{font-size:11.5px;color:var(--sj-text-2);}',
+    '#sj-pop .sj-ecat-list{display:flex;flex-direction:column;gap:2px;width:100%;max-height:196px;overflow-y:auto;padding:2px;}',
+    '#sj-pop .sj-ecat-list[hidden]{display:none;}',
+    '#sj-pop .sj-emoji-grid[hidden]{display:none;}',
+    '#sj-pop .sj-ecat-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;height:30px;padding:0 9px;',
+    'border:0;border-radius:7px;background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;text-align:left;cursor:pointer;}',
+    '#sj-pop .sj-ecat-opt:hover{background:var(--sj-surface-2);}',
+    '#sj-pop .sj-ecat-opt.sj-on{background:rgba(124,156,255,.16);font-weight:600;}',
+    '#sj-pop .sj-ecat-opt em{font-style:normal;font-size:11px;color:var(--sj-text-2);}',
+    '#sj-pop .sj-emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;grid-auto-rows:28px;',
+    'max-height:194px;overflow-y:auto;overscroll-behavior:contain;cursor:grab;}',
     '#sj-pop .sj-emoji-grid.sj-dragging{cursor:grabbing;user-select:none;}',
     '#sj-pop .sj-emoji-grid::-webkit-scrollbar{width:8px;}',
     '#sj-pop .sj-emoji-grid::-webkit-scrollbar-track{background:transparent;}',
     '#sj-pop .sj-emoji-grid::-webkit-scrollbar-thumb{background:rgba(120,132,158,.35);border-radius:4px;}',
     '#sj-pop .sj-emoji-grid::-webkit-scrollbar-thumb:hover{background:rgba(120,132,158,.55);}',
     '#sj-pop .sj-emoji-grid button{display:flex;align-items:center;justify-content:center;height:100%;padding:0;',
-    'font-size:18px;line-height:1;border:0;background:none;border-radius:6px;cursor:pointer;}',
+    'font-size:17px;line-height:1;border:0;background:none;border-radius:6px;cursor:pointer;}',
     '#sj-pop .sj-emoji-grid button:hover{background:var(--sj-surface-2);}',
     '#sj-pop .sj-callout-list{display:flex;flex-direction:column;gap:4px;min-width:150px;}',
     '#sj-pop .sj-callout-list button{display:flex;align-items:center;gap:8px;padding:7px 10px;border:0;background:none;',
@@ -2093,11 +2103,11 @@
     var btn = grid.children[0];
     var rowH = btn.getBoundingClientRect().height;
     if (!rowH) return;
-    var tabs = pop.querySelector('.sj-emoji-tabs');
-    var tabsH = tabs ? tabs.getBoundingClientRect().height : 0;
-    var chrome = 8 * 2 + 2 + 14;              // 弹层上下内边距 + 分隔 + 余量
-    var avail = window.innerHeight - 40 - tabsH - chrome;
-    var rows = Math.max(3, Math.min(12, Math.floor((avail + 2) / (rowH + 2))));
+    var head = pop.querySelector('.sj-ecat-head');
+    var headH = head ? head.getBoundingClientRect().height : 0;
+    var chrome = 8 * 2 + 4 + 10;              // 弹层上下内边距 + 间距 + 余量
+    var avail = window.innerHeight - 40 - headH - chrome;
+    var rows = Math.max(4, Math.min(6, Math.floor((avail + 2) / (rowH + 2))));
     grid.style.maxHeight = (rows * (rowH + 2) - 2) + 'px';
   }
 
@@ -2135,12 +2145,21 @@
     }, true);
   }
 
+  function ecatListHtml(cur) {
+    return EMOJI_CATS.map(function (c, i) {
+      return '<button type="button" class="sj-ecat-opt' + (i === cur ? ' sj-on' : '') + '" data-ecat="' + i + '">' +
+        '<span>' + c[0] + '</span><em>' + c[1].length + '</em></button>';
+    }).join('');
+  }
+
   function openEmojiPop(anchor) {
     openPop(
-      '<div class="sj-emoji-tabs">' + EMOJI_CATS.map(function (c, i) {
-        return '<button type="button" class="sj-emoji-tab' + (i === 0 ? ' sj-on' : '') + '" data-ecat="' + i + '">' + c[0] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="sj-emoji-grid" data-egrid>' + emojiCells(EMOJI_CATS[0][1]) + '</div>', anchor, 336);
+      '<div class="sj-ecat-head">' +
+        '<button type="button" class="sj-ecat-btn" data-ecat-toggle><span data-ecat-name>' + EMOJI_CATS[0][0] + '</span><i>▾</i></button>' +
+        '<span class="sj-ecat-count" data-ecat-count>' + EMOJI_CATS[0][1].length + ' 个</span>' +
+      '</div>' +
+      '<div class="sj-emoji-grid" data-egrid>' + emojiCells(EMOJI_CATS[0][1]) + '</div>' +
+      '<div class="sj-ecat-list" data-ecat-list hidden>' + ecatListHtml(0) + '</div>', anchor, 288);
     fitEmojiGrid();
     placePop(anchor);
   }
@@ -3819,16 +3838,47 @@
         else prefixLine(new Array(Number(lv) + 1).join('#') + ' ');
         return;
       }
+      var toggle = e.target.closest('[data-ecat-toggle]');
+      if (toggle) {
+        var pop = els['sj-pop'];
+        var list = pop.querySelector('[data-ecat-list]');
+        var grid = pop.querySelector('[data-egrid]');
+        if (list && grid) {
+          var open = list.hidden;
+          list.hidden = !open;
+          grid.hidden = open;
+          if (open) {
+            // 列表在弹层里顶替网格，高度按屏幕剩余空间夹一下
+            var head = pop.querySelector('.sj-ecat-head');
+            var headH = head ? head.getBoundingClientRect().height : 40;
+            var opt = list.children[0];
+            var optH = (opt ? opt.getBoundingClientRect().height : 30) + 2;
+            var n = Math.max(4, Math.min(EMOJI_CATS.length, Math.floor((window.innerHeight - headH - 96) / optH)));
+            list.style.maxHeight = (n * optH - 2) + 'px';
+            list.scrollTop = 0;
+          }
+          if (pop._anchor) placePop(pop._anchor);
+        }
+        return;
+      }
       var cat = e.target.closest('[data-ecat]');
       if (cat) {
         var idx = Number(cat.getAttribute('data-ecat')) || 0;
-        var wrap = els['sj-pop'].querySelector('.sj-emoji-tabs');
-        if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.sj-emoji-tab'), function (b) {
+        var vals = EMOJI_CATS[idx];
+        if (!vals) return;
+        var nameEl = els['sj-pop'].querySelector('[data-ecat-name]');
+        var cntEl = els['sj-pop'].querySelector('[data-ecat-count]');
+        if (nameEl) nameEl.textContent = vals[0];
+        if (cntEl) cntEl.textContent = vals[1].length + ' 个';
+        Array.prototype.forEach.call(els['sj-pop'].querySelectorAll('.sj-ecat-opt'), function (b) {
           b.classList.toggle('sj-on', b === cat);
         });
+        var lst = els['sj-pop'].querySelector('[data-ecat-list]');
+        if (lst) lst.hidden = true;
         var grid = els['sj-pop'].querySelector('[data-egrid]');
-        if (grid && EMOJI_CATS[idx]) {
-          grid.innerHTML = emojiCells(EMOJI_CATS[idx][1]);
+        if (grid) {
+          grid.hidden = false;
+          grid.innerHTML = emojiCells(vals[1]);
           grid.scrollTop = 0;
           fitEmojiGrid();
           if (els['sj-pop']._anchor) placePop(els['sj-pop']._anchor);
