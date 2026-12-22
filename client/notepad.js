@@ -2606,6 +2606,7 @@
 
   // 登录后：先把本地草稿推到服务器，再拉服务器列表
   function afterLogin() {
+    try { LSX.removeItem(LS.fold); } catch (e) {}    // 登录进来展开全部文件夹
     var locals = readLocalNotes().filter(function (n) {
       return String(n.id).indexOf('local_') === 0 && (n.content || n.title);
     });
@@ -3505,6 +3506,8 @@
   /* ================= 启动 ================= */
   function init() {
     try {
+      // 折叠状态只在当前这一屏有效：刷新页面 / 重新登录进来一律全部展开
+      try { LSX.removeItem(LS.fold); } catch (e) {}
       state.mode = 'edit';   // 具体看哪条由 paintEditor 决定：有内容即预览，空白即编辑
       injectStyle();
       buildDOM();
