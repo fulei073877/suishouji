@@ -431,6 +431,10 @@
     '#sj-note-preview .sj-task{list-style:none;margin-left:-1.15em;}',
     '#sj-note-preview .sj-task input{margin-right:7px;vertical-align:middle;accent-color:var(--sj-accent);}',
     '#sj-note-preview[hidden],#sj-note-input[hidden]{display:none;}',
+    '#sj-note-preview .sj-gap{height:1em;margin:0;}',
+    '#sj-note-preview .sj-web{margin:10px 0;}',
+    '#sj-note-preview .sj-web iframe{display:block;width:100%;height:180px;border:1px solid var(--sj-border);',
+    'border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(16,22,45,.06);}',
     '#sj-note-preview u{text-decoration:underline;text-underline-offset:2.5px;text-decoration-thickness:1.5px;}',
     '#sj-note-preview .sj-bg{padding:0 2px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}',
 
@@ -792,6 +796,7 @@
       '        <button class="sj-tool" data-act="table" title="表格">' + icon('table', 17) + '</button>',
       '        <button class="sj-tool" data-act="code" title="行内代码">' + icon('code', 17) + '</button>',
       '        <button class="sj-tool" data-act="codeblock" title="代码块">' + icon('codeblock', 17) + '</button>',
+      '        <button class="sj-tool sj-tool-txt" data-act="web" title="插入网页代码（预览里直接渲染成网页）">网</button>',
       '        <span class="sj-div"></span>',
       '        <button class="sj-tool" data-act="emoji" title="表情">' + icon('emoji', 17) + '</button>',
       '        <button class="sj-tool sj-tool-txt" data-act="symbol" title="符号：箭头、序号、特殊字符">※</button>',
@@ -1813,6 +1818,39 @@
     ['符号', ['🏧','🚮','🚰','♿','🚹','🚺','🚻','🚼','🚾','🛂','🛃','🛄','🛅','⚠️','🚸','⛔','🚫','🚳','🚭','🚯','🚱','🚷','📵','🔞','☢️','☣️','⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️','↕️','↔️','↩️','↪️','⤴️','⤵️','🔃','🔄','🔙','🔚','🔛','🔜','🔝','🛐','⚛️','🕉️','✡️','☸️','☯️','✝️','☦️','☪️','☮️','🕎','🔯','🪯','♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓','⛎','🔀','🔁','🔂','▶️','⏩','⏭️','⏯️','◀️','⏪','⏮️','🔼','⏫','🔽','⏬','⏸️','⏹️','⏺️','⏏️','🎦','🔅','🔆','📶','🛜','📳','📴','♀️','♂️','⚧️','✖️','➕','➖','➗','🟰','♾️','‼️','⁉️','❓','❔','❕','❗','〰️','💱','💲','⚕️','♻️','⚜️','🔱','📛','🔰','⭕','✅','☑️','✔️','❌','❎','➰','➿','〽️','✳️','✴️','❇️','©️','®️','™️','#️⃣','*️⃣','0️⃣','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟','🔠','🔡','🔢','🔣','🔤','🅰️','🆎','🅱️','🆑','🆒','🆓','ℹ️','🆔','Ⓜ️','🆕','🆖','🅾️','🆗','🅿️','🆘','🆙','🆚','🈁','🈂️','🈷️','🈶','🈯','🉐','🈹','🈚','🈲','🉑','🈸','🈴','🈳','㊗️','㊙️','🈺','🈵','🔴','🟠','🟡','🟢','🔵','🟣','🟤','⚫','⚪','🟥','🟧','🟨','🟩','🟦','🟪','🟫','⬛','⬜','◼️','◻️','◾','◽','▪️','▫️','🔶','🔷','🔸','🔹','🔺','🔻','💠','🔘','🔳','🔲']],  // 223
     ['旗帜', ['🏁','🚩','🎌','🏴','🏳️','🇦🇨','🇦🇩','🇦🇪','🇦🇫','🇦🇬','🇦🇮','🇦🇱','🇦🇲','🇦🇴','🇦🇶','🇦🇷','🇦🇸','🇦🇹','🇦🇺','🇦🇼','🇦🇽','🇦🇿','🇧🇦','🇧🇧','🇧🇩','🇧🇪','🇧🇫','🇧🇬','🇧🇭','🇧🇮','🇧🇯','🇧🇱','🇧🇲','🇧🇳','🇧🇴','🇧🇶','🇧🇷','🇧🇸','🇧🇹','🇧🇻','🇧🇼','🇧🇾','🇧🇿','🇨🇦','🇨🇨','🇨🇩','🇨🇫','🇨🇬','🇨🇭','🇨🇮','🇨🇰','🇨🇱','🇨🇲','🇨🇳','🇨🇴','🇨🇵','🇨🇷','🇨🇺','🇨🇻','🇨🇼','🇨🇽','🇨🇾','🇨🇿','🇩🇪','🇩🇬','🇩🇯','🇩🇰','🇩🇲','🇩🇴','🇩🇿','🇪🇦','🇪🇨','🇪🇪','🇪🇬','🇪🇭','🇪🇷','🇪🇸','🇪🇹','🇪🇺','🇫🇮','🇫🇯','🇫🇰','🇫🇲','🇫🇴','🇫🇷','🇬🇦','🇬🇧','🇬🇩','🇬🇪','🇬🇫','🇬🇬','🇬🇭','🇬🇮','🇬🇱','🇬🇲','🇬🇳','🇬🇵','🇬🇶','🇬🇷','🇬🇸','🇬🇹','🇬🇺','🇬🇼','🇬🇾','🇭🇰','🇭🇲','🇭🇳','🇭🇷','🇭🇹','🇭🇺','🇮🇨','🇮🇩','🇮🇪','🇮🇱','🇮🇲','🇮🇳','🇮🇴','🇮🇶','🇮🇷','🇮🇸','🇮🇹','🇯🇪','🇯🇲','🇯🇴','🇯🇵','🇰🇪','🇰🇬','🇰🇭','🇰🇮','🇰🇲','🇰🇳','🇰🇵','🇰🇷','🇰🇼','🇰🇾','🇰🇿','🇱🇦','🇱🇧','🇱🇨','🇱🇮','🇱🇰','🇱🇷','🇱🇸','🇱🇹','🇱🇺','🇱🇻','🇱🇾','🇲🇦','🇲🇨','🇲🇩','🇲🇪','🇲🇫','🇲🇬','🇲🇭','🇲🇰','🇲🇱','🇲🇲','🇲🇳','🇲🇴','🇲🇵','🇲🇶','🇲🇷','🇲🇸','🇲🇹','🇲🇺','🇲🇻','🇲🇼','🇲🇽','🇲🇾','🇲🇿','🇳🇦','🇳🇨','🇳🇪','🇳🇫','🇳🇬','🇳🇮','🇳🇱','🇳🇴','🇳🇵','🇳🇷','🇳🇺','🇳🇿','🇴🇲','🇵🇦','🇵🇪','🇵🇫','🇵🇬','🇵🇭','🇵🇰','🇵🇱','🇵🇲','🇵🇳','🇵🇷','🇵🇸','🇵🇹','🇵🇼','🇵🇾','🇶🇦','🇷🇪','🇷🇴','🇷🇸','🇷🇺','🇷🇼','🇸🇦','🇸🇧','🇸🇨','🇸🇩','🇸🇪','🇸🇬','🇸🇭','🇸🇮','🇸🇯','🇸🇰','🇸🇱','🇸🇲','🇸🇳','🇸🇴','🇸🇷','🇸🇸','🇸🇹','🇸🇻','🇸🇽','🇸🇾','🇸🇿','🇹🇦','🇹🇨','🇹🇩','🇹🇫','🇹🇬','🇹🇭','🇹🇯','🇹🇰','🇹🇱','🇹🇲','🇹🇳','🇹🇴','🇹🇷','🇹🇹','🇹🇻','🇹🇼','🇹🇿','🇺🇦','🇺🇬','🇺🇲','🇺🇳','🇺🇸','🇺🇾','🇺🇿','🇻🇦','🇻🇨','🇻🇪','🇻🇬','🇻🇮','🇻🇳','🇻🇺','🇼🇫','🇼🇸','🇽🇰','🇾🇪','🇾🇹','🇿🇦','🇿🇲','🇿🇼','🏴󠁧󠁢󠁥󠁮󠁧󠁿','🏴󠁧󠁢󠁳󠁣󠁴󠁿','🏴󠁧󠁢󠁷󠁬󠁳󠁿']],  // 266
   ];
+  // 网页代码块：```web 包里写 HTML，预览直接渲染成网页（沙箱 iframe，不污染笔记界面）
+  function webFrameHtml(code) {
+    var doc = '<!doctype html><meta charset="utf-8">' +
+      '<style>html,body{margin:0;padding:0}body{padding:10px 12px;font:14px/1.65 -apple-system,BlinkMacSystemFont,' +
+      '"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1f2436;background:#fff}' +
+      'img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #dfe3ee;padding:4px 8px}</style>' +
+      String(code || '') +
+      '<script>function sjH(){var h=Math.ceil(document.body.getBoundingClientRect().height)+2;' +
+      'parent.postMessage({sjWebH:h},"*")}window.addEventListener("load",sjH);' +
+      'try{new ResizeObserver(sjH).observe(document.body)}catch(e){setInterval(sjH,600)}<\/script>';
+    return '<div class="sj-web"><iframe sandbox="allow-scripts allow-popups allow-forms allow-modals" ' +
+      'srcdoc="' + escAttr(doc) + '"></iframe></div>';
+  }
+
+  function escAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function insertWebDemo() {
+    var el = ta(), s0 = el.selectionStart, e0 = el.selectionEnd;
+    var sel = el.value.slice(s0, e0).trim();
+    var body = sel || [
+      '<div style="padding:14px 16px;background:#f2f6ff;border-radius:10px">',
+      '  <b style="font-size:15px">网页效果</b>',
+      '  <p style="margin:6px 0 0;color:#5a6480">这里写 HTML，预览里会直接渲染成网页</p>',
+      '</div>'
+    ].join('\n');
+    var pre = el.value.slice(0, s0);
+    var lead = (!pre || /\n\n$/.test(pre)) ? '' : (/\n$/.test(pre) ? '\n' : '\n\n');
+    insertAtCursor(lead + '```web\n' + body + '\n```\n');
+  }
+
   function ta() { return els['sj-note-input']; }
 
   function onInputChange() {
@@ -2404,6 +2442,42 @@
     return parts.join('');
   }
 
+  // Markdown 会把连续 3 个以上换行压成一个段落间隔；这里先把多出来的空行换成占位段落，
+  // 渲染后再还原成空白块，这样连按几次回车，预览里就真的多留几行空白（代码块里不动）。
+  var SJ_GAP = '@@SJGAP@@';
+
+  function protectBlankRuns(src) {
+    var parts = String(src || '').replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2) continue;                       // 代码块跳过
+      parts[i] = parts[i].replace(/\n{3,}/g, function (m) {
+        var extra = Math.min(6, m.length - 2);   // 最多再留 6 行空
+        var out = '\n\n';
+        for (var k = 0; k < extra; k++) out += SJ_GAP + '\n\n';
+        return out;
+      });
+    }
+    return parts.join('');
+  }
+
+  function restoreBlankRuns(html) {
+    return String(html || '').replace(/<p>\s*@@SJGAP@@\s*<\/p>/g, '<div class="sj-gap"></div>');
+  }
+
+  // 网页块里的 iframe 按内容高度自适应
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || !d.sjWebH) return;
+    var frames = document.querySelectorAll('#sj-note-preview .sj-web iframe');
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === e.source) {
+        var h = Math.max(80, Math.min(1200, Math.round(d.sjWebH) + 2));
+        frames[i].style.height = h + 'px';
+        break;
+      }
+    }
+  });
+
   function renderPreview() {
     var n = currentNote();
     var text = els['sj-note-input'] ? els['sj-note-input'].value : (n ? n.content : '');
@@ -2428,7 +2502,18 @@
           return out;
         }
       });
-      var htmlOut = text.trim() ? md.render(text) : '';
+      // ```web 代码块渲染成沙箱网页
+      var defaultFence = md.renderer.rules.fence;
+      md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+        var info = String((tokens[idx] && tokens[idx].info) || '').trim().toLowerCase();
+        var lang = info.split(/\s+/)[0];
+        if (lang === 'web' || lang === 'html' || lang === 'html-preview' || lang === 'htmlpreview') {
+          return webFrameHtml(tokens[idx].content);
+        }
+        return defaultFence ? defaultFence(tokens, idx, options, env, self)
+          : self.renderToken(tokens, idx, options);
+      };
+      var htmlOut = text.trim() ? restoreBlankRuns(md.render(protectBlankRuns(text))) : '';
       if (htmlOut) {
         // Markdown 本身不认待办清单，这里补成勾选框
         htmlOut = htmlOut
@@ -3229,6 +3314,7 @@
     strike: function () { wrapSelection('~~', '~~', '删除线'); },
     code: function () { wrapSelection('`', '`', '代码'); },
     codeblock: function () { wrapSelection('\n```\n', '\n```\n', '代码'); },
+    web: function () { insertWebDemo(); },
     h1: function () { prefixLine('# '); },
     h2: function () { prefixLine('## '); },
     h3: function () { prefixLine('### '); },

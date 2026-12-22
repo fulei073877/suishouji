@@ -67,6 +67,9 @@
   .article ul,.article ol{padding-left:1.4em;margin:.7em 0}
   .article li{margin:.25em 0}
   /* 竖线直接用左边框画：整条从顶到底，靠圆角把两头收成弯钩，跟笔记里一致 */
+  .article .sj-gap{height:1em;}
+  .article .sj-web{margin:10px 0;}
+  .article .sj-web iframe{display:block;width:100%;height:180px;border:1px solid #e6e9f2;border-radius:10px;background:#fff;}
   .article u{text-decoration:underline;text-underline-offset:2.5px;text-decoration-thickness:1.5px;}
   .article .sj-bg{padding:0 2px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
   .article blockquote{position:relative;margin:1em 0;padding:8px 14px 8px 18px;border-left:4px solid var(--link);
@@ -231,6 +234,25 @@
           })
         : null;
 
+      // ```web 代码块：渲染成沙箱网页，和网页端一致
+      function webFrameHtml(code) {
+        var doc = '<!doctype html><meta charset="utf-8">' +
+          '<style>html,body{margin:0;padding:0}body{padding:10px 12px;font:14px/1.65 -apple-system,BlinkMacSystemFont,' +
+          '"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#1f2436;background:#fff}' +
+          'img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #dfe3ee;padding:4px 8px}</style>' +
+          String(code || '') +
+          '<script>function sjH(){var h=Math.ceil(document.body.getBoundingClientRect().height)+2;' +
+          'parent.postMessage({sjWebH:h},"*")}window.addEventListener("load",sjH);' +
+          'try{new ResizeObserver(sjH).observe(document.body)}catch(e){setInterval(sjH,600)}<\/script>';
+        return '<div class="sj-web"><iframe sandbox="allow-scripts allow-popups allow-forms allow-modals" ' +
+          'srcdoc="' + escAttr(doc) + '"></iframe></div>';
+      }
+
+      function escAttr(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
       // 富文本内联标记：++下划线++ / {fg:#e5484d}字色{/fg} / {bg:#fff3bf}底纹{/bg}
       var COLOR_OK = /^[#a-zA-Z0-9(),.%\s-]{2,40}$/;
       function decorateInline(html) {
@@ -253,6 +275,18 @@
         }
         return parts.join('');
       }
+
+      window.addEventListener('message', function (e) {
+        var d = e.data;
+        if (!d || !d.sjWebH) return;
+        var frames = article.querySelectorAll('.sj-web iframe');
+        for (var i = 0; i < frames.length; i++) {
+          if (frames[i].contentWindow === e.source) {
+            frames[i].style.height = Math.max(80, Math.min(1200, Math.round(d.sjWebH) + 2)) + 'px';
+            break;
+          }
+        }
+      });
 
       function numberCodeLines(codeEl) {
         if (!codeEl || !codeEl.childNodes.length || codeEl.querySelector('.sj-line')) return;
@@ -299,7 +333,38 @@
         codeEl.appendChild(frag);
       }
 
-      article.innerHTML = decorateInline(md ? md.render(data.content || '') : '<pre style="white-space:pre-wrap">' + esc(data.content || '') + '</pre>');
+      // 连续空行：Markdown 会压掉，这里换成占位段落再还原成空白块，和网页端一致
+      var SJ_GAP = '@@SJGAP@@';
+      function protectBlankRuns(src) {
+        var parts = String(src || '').replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/);
+        for (var i = 0; i < parts.length; i++) {
+          if (i % 2) continue;
+          parts[i] = parts[i].replace(/\n{3,}/g, function (m) {
+            var extra = Math.min(6, m.length - 2);
+            var out = '\n\n';
+            for (var k = 0; k < extra; k++) out += SJ_GAP + '\n\n';
+            return out;
+          });
+        }
+        return parts.join('');
+      }
+      function restoreBlankRuns(html) {
+        return String(html || '').replace(/<p>\s*@@SJGAP@@\s*<\/p>/g, '<div class="sj-gap"></div>');
+      }
+
+      if (md) {
+        var defaultFence = md.renderer.rules.fence;
+        md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+          var info = String((tokens[idx] && tokens[idx].info) || '').trim().toLowerCase();
+          var lang = info.split(/\s+/)[0];
+          if (lang === 'web' || lang === 'html' || lang === 'html-preview' || lang === 'htmlpreview') {
+            return webFrameHtml(tokens[idx].content);
+          }
+          return defaultFence ? defaultFence(tokens, idx, options, env, self)
+            : self.renderToken(tokens, idx, options);
+        };
+      }
+      article.innerHTML = decorateInline(md ? restoreBlankRuns(md.render(protectBlankRuns(data.content || ''))) : '<pre style="white-space:pre-wrap">' + esc(data.content || '') + '</pre>');
       // 引用块竖线上色：看开头图标/关键词，认不出来的按顺序轮换
       var QUOTE_KINDS = ['sj-q-tip', 'sj-q-func', 'sj-q-warn', 'sj-q-ok', 'sj-q-err', 'sj-q-cite'];
       Array.prototype.forEach.call(article.querySelectorAll('blockquote'), function (bq, i) {
