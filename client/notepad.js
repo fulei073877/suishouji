@@ -325,6 +325,11 @@
 
     '.sj-edit-wrap{flex:1 1 auto;min-height:0;display:flex;padding:0 16px 10px;gap:0;}',
     /* 编辑态：写字的地方变成一张更白的纸，带淡边框和轻投影，跟预览区分 */
+    // 编辑态：文字框跟着内容长高，由外层这块自己滚。
+    // 手机上直接滑 textarea 内部经常被系统手势吃掉，看着就是「编辑区滑不动」
+    '.sj-body.sj-editing .sj-edit-wrap{display:block;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;',
+    '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}',
+    '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:100%;overflow:hidden;}',
     '.sj-body.sj-editing .sj-edit-wrap{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:12px;',
     'padding:8px 14px 6px;box-shadow:0 2px 12px rgba(16,22,45,.07);margin-bottom:2px;}',
     '.sj-body.sj-editing #sj-note-title{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:9px;',
@@ -1780,6 +1785,7 @@
     var text = n ? (n.content || '') : '';
     els['sj-note-title'].value = n ? n.title : '';
     els['sj-note-input'].value = text;
+    growTa();
     els['sj-count'].textContent = text.length + ' 字';
     paintFolderPill();
     // 有内容的笔记（= 已经保存过的文档）默认看预览；空白新笔记直接进编辑
@@ -1860,6 +1866,7 @@
     els['sj-note-preview'].hidden = editing;
     // 编辑态给整页挂个标记：写字的区域抬成一张白纸，和预览一眼分得开
     if (els['sj-body']) els['sj-body'].classList.toggle('sj-editing', editing);
+    if (editing) requestAnimationFrame(growTa);
     els['sj-toolbar'].style.display = editing ? '' : 'none';
     // 编辑与预览合并成一个按钮：预览态显示「编辑」，编辑态显示「完成」（电脑、手机一致）
     var btn = document.getElementById('sj-mode-btn');
@@ -1979,8 +1986,26 @@
 
   function ta() { return els['sj-note-input']; }
 
+  // 编辑框跟着内容长高（配 CSS 里的 min-height:100%，短内容仍铺满整块）
+  // 量高度前会先把高度塌到 0，外层滚动位置会被一起带跑，所以量完要还回去：
+  // 本来停在底部就继续贴底（正在末尾打字），否则维持原滚动位置（在中间改字）。
+  function growTa() {
+    var t = els['sj-note-input'];
+    if (!t || t.hidden) return;
+    var w = t.parentElement;
+    var keep = w ? w.scrollTop : 0;
+    var atEnd = w ? (w.scrollHeight - w.clientHeight - w.scrollTop) < 48 : false;
+    t.style.height = '0px';
+    var h = Math.max(t.scrollHeight, 40);
+    t.style.height = h + 'px';
+    if (!w) return;
+    if (atEnd) w.scrollTop = w.scrollHeight;
+    else if (Math.abs(w.scrollTop - keep) > 2) w.scrollTop = keep;
+  }
+
   function onInputChange() {
     els['sj-count'].textContent = ta().value.length + ' 字';
+    growTa();
     scheduleSave();
   }
 
@@ -3944,6 +3969,7 @@
     els['sj-note-title'].addEventListener('input', scheduleSave);
     els['sj-note-input'].addEventListener('input', function (e) {
       els['sj-count'].textContent = e.target.value.length + ' 字';
+      growTa();
       scheduleSave();
     });
     els['sj-note-input'].addEventListener('keydown', function (e) {
@@ -4172,7 +4198,7 @@
       setView('list');
     });
 
-    window.addEventListener('resize', function () { setView(state.view); });
+    window.addEventListener('resize', function () { setView(state.view); growTa(); });
     window.addEventListener('orientationchange', function () { setView(state.view); });
 
     els['sj-toggle-side'].addEventListener('click', function () {
