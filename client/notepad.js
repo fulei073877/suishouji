@@ -2319,49 +2319,76 @@
   }
 
   // 电脑端：表情网格支持按住拖动滚动（很多人不会用滚轮在弹层里滑）
-  // 触屏兜底：手指在某块内容上上下拖时，如果浏览器根本没滚（Windows 触屏里
-  // textarea、部分 WebView 会把这一下手势当成挪光标/选字），就由脚本自己滚。
-  // 判断很保守：竖直为主、不是长按之后才动、而且浏览器的 scrollTop 一直没变，才接管。
-  function wireTouchFallback(scroller, target) {
-    if (!scroller || scroller._tfWired) return;
-    scroller._tfWired = true;
-    var el = target || scroller;
-    var sy = 0, sx = 0, startTop = 0, startAt = 0, active = false, decided = false, manual = false;
-    el.addEventListener('touchstart', function (e) {
-      if (e.touches.length !== 1) return;
+  // 触屏兜底：手指在面板任意位置上下拖，只要落点所在的滚动区没被浏览器滚起来，
+  // 就由脚本自己滚（Windows 触屏里 textarea、部分 WebView 会把这一下手势当成挪光标）。
+  // 只接管竖直手势；横向、长按之后才移动（在选字）、浏览器自己已经滚了的，都不管。
+  function wireTouchScroll() {
+    var panel = els['sj-note-panel'] || document.getElementById('sj-note-panel');
+    if (!panel || panel._tsWired) return;
+    panel._tsWired = true;
+    var sc = null, sy = 0, sx = 0, startTop = 0, startAt = 0;
+    var active = false, decided = false, manual = false;
+    var lastY = 0, lastT = 0, vel = 0, raf = 0;
+
+    function scrollableOf(node) {
+      while (node && node !== panel) {
+        if (node.nodeType === 1) {
+          var st = window.getComputedStyle(node);
+          if (/(auto|scroll)/.test(st.overflowY) && node.scrollHeight > node.clientHeight + 2) return node;
+        }
+        node = node.parentElement;
+      }
+      return null;
+    }
+    function stopGlide() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+
+    panel.addEventListener('touchstart', function (e) {
+      stopGlide();
+      if (e.touches.length !== 1) { active = false; return; }
+      var t = e.target;
+      if (t.closest && t.closest('#sj-pop')) { active = false; return; }        // 弹层自己处理
+      if (panel.querySelector('.sj-dragging')) { active = false; return; }      // 长按拖排序中
+      sc = scrollableOf(t);
+      if (!sc) { active = false; return; }
       active = true; decided = false; manual = false;
-      sy = e.touches[0].clientY; sx = e.touches[0].clientX;
-      startTop = scroller.scrollTop;
-      startAt = Date.now();
-    }, { passive: true });
-    el.addEventListener('touchmove', function (e) {
+      sy = lastY = e.touches[0].clientY; sx = e.touches[0].clientX;
+      startTop = sc.scrollTop; startAt = lastT = Date.now(); vel = 0;
+    }, { passive: true, capture: true });
+
+    panel.addEventListener('touchmove', function (e) {
       if (!active || e.touches.length !== 1) return;
-      var dy = e.touches[0].clientY - sy;
-      var dx = e.touches[0].clientX - sx;
+      var y = e.touches[0].clientY, x = e.touches[0].clientX;
+      var dy = y - sy, dx = x - sx;
       if (!decided) {
         if (Math.abs(dy) < 8) return;
         decided = true;
-        // 横向为主、长按超过 350ms 才移动（在选字）、浏览器自己已经滚了 → 都不接管
         if (Math.abs(dx) > Math.abs(dy) || Date.now() - startAt > 350 ||
-            Math.abs(scroller.scrollTop - startTop) > 0) { active = false; return; }
-        manual = scroller.scrollHeight > scroller.clientHeight + 2;
+            Math.abs(sc.scrollTop - startTop) > 0) { active = false; return; }
+        manual = true;
       }
       if (!manual) return;
       e.preventDefault();
-      scroller.scrollTop = startTop - dy;
-    }, { passive: false });
-    function end() { active = false; decided = false; manual = false; }
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', end);
-  }
+      var now = Date.now(), dt = now - lastT;
+      if (dt > 0 && dt < 200) vel = (y - lastY) / dt;
+      lastY = y; lastT = now;
+      sc.scrollTop = startTop - dy;
+    }, { passive: false, capture: true });
 
-  function wireTouchScroll() {
-    var ta = els['sj-note-input'];
-    if (ta && ta.parentElement) wireTouchFallback(ta.parentElement, ta);   // 编辑区
-    var pv = els['sj-note-preview'];
-    if (pv) wireTouchFallback(pv, pv);                                      // 阅读区
-    var wl = document.getElementById('sj-wel-list');
-    if (wl) wireTouchFallback(wl, wl);                                      // 欢迎页最近编辑
+    function end() {
+      // 松手后按最后的速度滑一小段，免得长文只能一小把一小把地翻
+      if (active && manual && sc && Math.abs(vel) > 0.12) {
+        var v = -vel * 16, fr = 0;
+        (function step() {
+          fr++; v *= 0.93;
+          if (Math.abs(v) < 0.4 || fr > 90) { raf = 0; return; }
+          sc.scrollTop += v;
+          raf = requestAnimationFrame(step);
+        })();
+      }
+      active = false; decided = false; manual = false;
+    }
+    panel.addEventListener('touchend', end);
+    panel.addEventListener('touchcancel', end);
   }
 
   function wireEmojiDrag() {
