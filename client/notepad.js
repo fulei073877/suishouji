@@ -368,6 +368,10 @@
     '.sj-wel-row em{font-style:normal;font-size:11px;color:var(--sj-text-3);flex:0 0 auto;}',
     '.sj-wel-row i{font-style:normal;font-size:10.5px;color:var(--sj-text-3);flex:0 0 auto;',
     'border:1px solid var(--sj-border);border-radius:5px;padding:1px 5px;}',
+    '.sj-wel-local{margin-top:14px;padding:9px 11px;border-radius:9px;font-size:11.5px;line-height:1.65;',
+    'background:rgba(230,160,40,.10);border:1px solid rgba(230,160,40,.34);color:var(--sj-text-2);}',
+    '.sj-wel-local[hidden]{display:none;}',
+    '.sj-wel-local b{font-weight:600;color:#a9761a;margin-right:6px;}',
     '.sj-wel .sj-blank-new{margin-top:0;}',
     // 欢迎页上摆着「还没打开笔记」的标题框和一排禁用按钮太乱：整行收起，手机只留返回
     '.sj-body.sj-no-note .sj-title-row{display:none;}',
@@ -473,7 +477,7 @@
     '#sj-pop .sj-pop-ok{flex:1;padding:8px 10px;border:0;border-radius:8px;background:var(--sj-accent);color:#fff;',
     'font-size:12.5px;font-family:inherit;cursor:pointer;}',
     '#sj-pop .sj-pop-ok:hover{filter:brightness(1.06);}',
-    '#sj-note-input{flex:1;width:100%;resize:none;border:0;outline:0;background:none;color:var(--sj-text);',
+    '#sj-note-input{flex:1;width:100%;resize:none;border:0;outline:0;background:none;color:var(--sj-text);field-sizing:content;',
     'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:13.5px;line-height:1.75;padding:6px 0;}',
     '#sj-note-input::placeholder{color:var(--sj-text-3);font-family:inherit;}',
     '#sj-note-preview{flex:1;overflow-y:auto;padding:6px 4px 30px;font-size:14px;line-height:1.8;',
@@ -867,6 +871,9 @@
       '          <div class="sj-wel-acts">',
       '            <button type="button" class="sj-wel-btn sj-wel-primary" id="sj-blank-new">' + icon('plus', 15) + '新建笔记</button>',
       '            <button type="button" class="sj-wel-btn" id="sj-wel-folder">' + icon('folder', 15) + '新建文件夹</button>',
+      '          </div>',
+      '          <div class="sj-wel-local" id="sj-wel-local" hidden>',
+      '            <b>本地保存</b>笔记只存在这台设备的浏览器里，清理浏览器数据或更换电脑都会丢失；登录后会自动存到服务器。',
       '          </div>',
       '          <div class="sj-wel-recent" id="sj-wel-recent" hidden>',
       '            <div class="sj-wel-title">最近编辑</div>',
@@ -1652,7 +1659,8 @@
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
     paintFolderPill();
-    if (!state.currentId && els['sj-blank']) renderWelcome();   // 欢迎页统计跟着列表更新
+    // 一篇都没打开时：欢迎页必须真的露出来（未登录首次进来也是这条路径）
+    if (!state.currentId && els['sj-blank']) paintEditor();     // 欢迎页统计也跟着列表更新
     var q = state.query.trim().toLowerCase();
     var notes = state.notes.filter(function (n) {
       if (!q) return true;
@@ -1826,6 +1834,8 @@
     var wrap = document.getElementById('sj-wel-recent');
     var list = document.getElementById('sj-wel-list');
     if (!hi || !sub) return;
+    var loc = document.getElementById('sj-wel-local');
+    if (loc) loc.hidden = !!state.token;            // 登录了就不提“只在浏览器里”
     var name = state.displayName || '';
     var g = typeof greeting === 'function' ? greeting() : '你好';
     hi.textContent = name ? g + '，' + name : g;
@@ -1992,7 +2002,11 @@
   // 编辑框跟着内容长高（配 CSS 里的 min-height:100%，短内容仍铺满整块）
   // 量高度前会先把高度塌到 0，外层滚动位置会被一起带跑，所以量完要还回去：
   // 本来停在底部就继续贴底（正在末尾打字），否则维持原滚动位置（在中间改字）。
-  function growTa() {
+  // 浏览器自己会按内容撑高文字框时（field-sizing:content），就不用每敲一个字量一次高度
+  var FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+  var growTaRaf = 0;
+
+  function growTaNow() {
     var t = els['sj-note-input'];
     if (!t || t.hidden) return;
     var w = t.parentElement;
@@ -2004,6 +2018,18 @@
     if (!w) return;
     if (atEnd) w.scrollTop = w.scrollHeight;
     else if (Math.abs(w.scrollTop - keep) > 2) w.scrollTop = keep;
+  }
+
+  // 一帧最多处理一次：连续输入时把多次调用合并掉，少做无谓的整页重排。
+  // 浏览器自己撑高（field-sizing）时只在「撑得不够、内容溢出了」才补量一次。
+  function growTa() {
+    if (growTaRaf) return;
+    growTaRaf = requestAnimationFrame(function () {
+      growTaRaf = 0;
+      var t = els['sj-note-input'];
+      if (!t || t.hidden) return;
+      if (!FIELD_SIZING || t.scrollHeight > t.clientHeight + 2) growTaNow();
+    });
   }
 
   function onInputChange() {
@@ -2330,9 +2356,8 @@
     var panel = els['sj-note-panel'] || document.getElementById('sj-note-panel');
     if (!panel || panel._tsWired) return;
     panel._tsWired = true;
-    var sc = null, sy = 0, sx = 0, startTop = 0, startAt = 0;
-    var active = false, decided = false, manual = false;
-    var lastY = 0, lastT = 0, vel = 0, raf = 0;
+    var sc = null, sy = 0, sx = 0, startTop = 0, startAt = 0, lastY = 0, lastT = 0;
+    var active = false, manual = false, moves = 0, vel = 0, raf = 0;
 
     function scrollableOf(node) {
       while (node && node !== panel) {
@@ -2346,42 +2371,42 @@
     }
     function stopGlide() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
 
+    // 默认把滚动交给浏览器原生（合成线程跑，最顺最有惯性）。
+    // 只有连着几下手指确实在动、区域却一点没滚，才认定这一下被文字框/WebView 吃掉了，改由脚本接管。
     panel.addEventListener('touchstart', function (e) {
       stopGlide();
       if (e.touches.length !== 1) { active = false; return; }
       var t = e.target;
-      // 表情网格、取色器自己用手势，别抢
       if (t.closest && t.closest('[data-egrid],.sj-pk-sv,.sj-pk-hue')) { active = false; return; }
-      if (panel.querySelector('.sj-dragging')) { active = false; return; }      // 长按拖排序中
+      if (panel.querySelector('.sj-dragging')) { active = false; return; }
       sc = scrollableOf(t);
       if (!sc) { active = false; return; }
-      active = true; decided = false; manual = false;
+      active = true; manual = false; moves = 0; vel = 0;
       sy = lastY = e.touches[0].clientY; sx = e.touches[0].clientX;
-      startTop = sc.scrollTop; startAt = lastT = Date.now(); vel = 0;
+      startTop = sc.scrollTop; startAt = lastT = Date.now();
     }, { passive: true, capture: true });
 
     panel.addEventListener('touchmove', function (e) {
       if (!active || e.touches.length !== 1) return;
       var y = e.touches[0].clientY, x = e.touches[0].clientX;
-      var dy = y - sy, dx = x - sx;
-      if (!decided) {
-        if (Math.abs(dy) < 8) return;
-        decided = true;
-        if (Math.abs(dx) > Math.abs(dy) || Date.now() - startAt > 350 ||
-            Math.abs(sc.scrollTop - startTop) > 0) { active = false; return; }
+      if (Math.abs(sc.scrollTop - startTop) > 0.5) { active = false; return; }   // 原生已滚，撒手
+      if (!manual) {
+        if (Math.abs(x - sx) > Math.abs(y - sy)) { active = false; return; }     // 横向
+        if (Date.now() - startAt > 350) { active = false; return; }              // 长按后是选字
+        if (Math.abs(y - sy) < 16) return;
+        if (++moves < 3) return;                                                 // 再等两下看原生
         manual = true;
+        lastY = sy; lastT = Date.now();
       }
-      if (!manual) return;
       e.preventDefault();
       var now = Date.now(), dt = now - lastT;
       if (dt > 0 && dt < 200) vel = (y - lastY) / dt;
+      sc.scrollTop += (lastY - y);          // 相对位移：跟任何已有滚动都能叠加
       lastY = y; lastT = now;
-      sc.scrollTop = startTop - dy;
     }, { passive: false, capture: true });
 
     function end() {
-      // 松手后按最后的速度滑一小段，免得长文只能一小把一小把地翻
-      if (active && manual && sc && Math.abs(vel) > 0.12) {
+      if (manual && sc && Math.abs(vel) > 0.12) {
         var v = -vel * 16, fr = 0;
         (function step() {
           fr++; v *= 0.93;
@@ -2390,7 +2415,7 @@
           raf = requestAnimationFrame(step);
         })();
       }
-      active = false; decided = false; manual = false;
+      active = false; manual = false; moves = 0;
     }
     panel.addEventListener('touchend', end);
     panel.addEventListener('touchcancel', end);
