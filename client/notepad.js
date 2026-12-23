@@ -630,6 +630,8 @@
     '.sj-light .sj-warnbar{color:#9a6812;}',
     '.sj-setbox .sj-warnbar{margin-bottom:8px;padding:6px 9px;font-size:11.5px;line-height:1.5;gap:6px;}',
     '.sj-set-group .sj-btn{height:34px;}',
+    '.sj-set-io{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}',
+    '.sj-set-io .sj-btn{flex:1 1 150px;justify-content:center;height:34px;}',
     '.sj-btn.sj-armed{background:rgba(255,176,32,.16);border-color:rgba(255,176,32,.5);color:#f0b447;}',
     '.sj-light .sj-btn.sj-armed{color:#9a6812;}',
     '@media (max-width:760px){.sj-kv{grid-template-columns:1fr;}.sj-modal-box.sj-wide{width:94vw;}}',
@@ -999,7 +1001,11 @@
       '      <div class="sj-path" id="sj-set-dir">—</div>',
       '      <div class="sj-set-meta" id="sj-set-storage"></div>',
       '      <div class="sj-kv" id="sj-set-kv"></div>',
-      '      <button class="sj-btn" id="sj-set-export">导出全部笔记（JSON）</button>',
+      '      <div class="sj-set-hint" style="margin:0 0 4px;">备份与恢复：导出的 JSON 包含全部笔记，换服务器或换设备后可以用它导回来</div>',
+      '      <div class="sj-set-io">',
+      '        <button class="sj-btn" id="sj-set-export">导出全部笔记（JSON）</button>',
+      '        <button class="sj-btn" id="sj-set-import">导入笔记（JSON / MD）</button>',
+      '      </div>',
       '    </section>',
       '  </div>',
       '  <div class="sj-modal-actions"><button class="sj-btn" data-close>关闭</button></div>',
@@ -1074,7 +1080,7 @@
       'sj-list-tip', 'sj-blank',
       'sj-login-modal', 'sj-del-modal', 'sj-side', 'sj-toggle-side', 'sj-side-close', 'sj-side-scrim', 'sj-body', 'sj-login-btn', 'sj-toolbar', 'sj-copy-seed',
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
-      'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
+      'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export', 'sj-set-import',
       'sj-set-name', 'sj-set-name-save',
       'sj-set-ava-pv', 'sj-set-ava-pick', 'sj-set-ava-clear', 'sj-set-ava-file', 'sj-theme-seg',
       'sj-share-btn', 'sj-share-modal', 'sj-share-url', 'sj-share-hint', 'sj-share-copy', 'sj-share-stop',
@@ -1894,11 +1900,21 @@
     var g = typeof greeting === 'function' ? greeting() : '你好';
     hi.textContent = name ? g + '，' + name : g;
     if (ava) {   // 上传了头像优先用图片；否则有名字显示首字；都没登录就用品牌标
-      var av = state.avatar || '';
+      var av = assetUrl(state.avatar);
       ava.classList.toggle('sj-wel-ava-img', !!av);
       ava.classList.toggle('sj-wel-ava-txt', !av && !!name);
       ava.style.backgroundImage = av ? 'url("' + av + '")' : '';
       ava.textContent = (!av && name) ? name.slice(0, 1) : '';
+      if (av) {   // 图加载失败就退回首字，不留空白圆块
+        var avProbe = new Image();
+        avProbe.onerror = function () {
+          ava.classList.remove('sj-wel-ava-img');
+          ava.classList.add('sj-wel-ava-txt');
+          ava.style.backgroundImage = '';
+          ava.textContent = name ? name.slice(0, 1) : '';
+        };
+        avProbe.src = av;
+      }
     }
     var noteCount = state.notes.length;
     var folders = (state.folders || []).length;
@@ -3215,11 +3231,14 @@
     var added = 0, skipped = 0;
     var fresh = [];
     var batched = {};
+    // 备份 JSON 里带着 folderId：只有当前这套数据里确实存在同一个文件夹时才沿用，否则归到未分类
+    var fidSet = {};
+    (state.folders || []).forEach(function (f) { if (f && f.id) fidSet[f.id] = true; });
     list.forEach(function (x) {
       var key = normTitle(x.title);
       if (skipDup && (exist[key] || batched[key])) { skipped++; return; }
       batched[key] = true;
-      var one = { id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true };
+      var one = { id: 'local_' + Math.random().toString(36).slice(2), title: x.title, content: x.content, folderId: (x.folderId && fidSet[x.folderId]) ? x.folderId : '', createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), local: true };
       fresh.push(one);
       added++;
     });
@@ -3339,7 +3358,7 @@
         arr.forEach(function (n) {
           if (!n || typeof n !== 'object') return;
           var body = n.content != null ? n.content : (n.text != null ? n.text : (n.body != null ? n.body : ''));
-          list.push({ title: n.title || n.name || '导入的笔记', content: String(body), createdAt: n.created || n.createdAt });
+          list.push({ title: n.title || n.name || '导入的笔记', content: String(body), folderId: n.folderId || n.folder || '', createdAt: n.created || n.createdAt });
         });
         return done(list);
       }
@@ -3673,17 +3692,37 @@
   }
 
   /* ================= 头像 ================= */
+  // 接口返回的是 /api/uploads/xxx 这种相对地址。整页访问随手记时它跟页面同域，
+  // 但注入到导航页（别的域名）后，浏览器会去导航站找图，必然 404 —— 所以统一补成接口主机
+  function assetUrl(u) {
+    u = String(u || '');
+    if (!u) return '';
+    if (/^(?:[a-z]+:)?\/\//i.test(u) || u.slice(0, 5) === 'data:' || u.slice(0, 5) === 'blob:') return u;
+    var base = String(CFG.apiBase || '').replace(/\/api\/?$/, '');
+    return u.charAt(0) === '/' ? base + u : u;
+  }
+
   function paintAvatarPreview() {
     var pv = els['sj-set-ava-pv'];
     if (!pv) return;
-    if (state.avatar) {
-      pv.style.backgroundImage = 'url("' + state.avatar + '")';
-      pv.classList.add('sj-ava-pv-img');
-    } else {
+    var url = assetUrl(state.avatar);
+    if (!url) {
       pv.style.backgroundImage = 'url("' + LOGO_IMG + '")';
       pv.classList.remove('sj-ava-pv-img');
+      pv.textContent = '';
+      return;
     }
+    pv.style.backgroundImage = 'url("' + url + '")';
+    pv.classList.add('sj-ava-pv-img');
     pv.textContent = '';
+    // 图取不到（换了地址、反代没转发、文件被清）就退回品牌标，别留个空白方块
+    var probe = new Image();
+    probe.onerror = function () {
+      if (els['sj-set-ava-pv'] !== pv) return;
+      pv.style.backgroundImage = 'url("' + LOGO_IMG + '")';
+      pv.classList.remove('sj-ava-pv-img');
+    };
+    probe.src = url;
   }
 
   function setAvatar(url) {
@@ -4376,6 +4415,11 @@
       if (b) applyTheme(b.getAttribute('data-theme'));
     });
     els['sj-set-export'].addEventListener('click', exportAllJSON);
+    if (els['sj-set-import']) els['sj-set-import'].addEventListener('click', function () {
+      // 从「概览」直接恢复备份：先收起设置，选完文件就能在列表里看到导入的笔记
+      els['sj-set-modal'].classList.remove('sj-open');
+      fileInput.click();
+    });
     els['sj-setup-submit'].addEventListener('click', submitSetup);
     ['sj-setup-pass', 'sj-setup-pass2'].forEach(function (id) {
       els[id].addEventListener('keydown', function (e) { if (e.key === 'Enter') submitSetup(); });
