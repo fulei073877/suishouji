@@ -33,6 +33,9 @@ suishouji/
 │   ├── adduser.js         # 账号命令行工具（忘记密码时用）
 │   ├── package.json
 │   └── Dockerfile
+├── scripts/
+│   ├── backup.sh          # 一键备份 data/：自检 + sha256 + 只留最近 7 份
+│   └── restore.sh         # 校验后解到临时目录，用来做恢复演练（见「七点半」）
 ├── .github/workflows/docker.yml   # 推 main / 打 tag 自动构建镜像到 GHCR
 ├── docker-compose.yml             # 源码构建（本机 / NAS）
 ├── docker-compose.image.yml       # 直接拉现成镜像，不用源码
@@ -114,7 +117,7 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
-    image: suishouji:1.1.0
+    image: suishouji:1.2.2
     container_name: suishouji
     restart: unless-stopped
     ports:
@@ -259,7 +262,7 @@ location /suishouji/ {
 /*
 Title: 拾光随手记注入
 Author: 拾光
-UpdateTime: 2026-12-18 21:06
+UpdateTime: 2026-12-23 12:02
 URL: https://blog.073877.xyz
 */
 (function installSunNote() {
@@ -270,12 +273,13 @@ URL: https://blog.073877.xyz
       try { window.__SJ_NOTE__.destroy(); } catch (e) {}
     }
 
-    // 拆开 // 避免校验器把 URL 当注释
-    var API_BASE = 'https://fn.073877.xyz:8099/api';
-    var SCRIPT_SRC = 'https://fn.073877.xyz:8099/notepad.js';
+    // 两个地址换成你自己的服务地址（形如 https://你的域名:端口）
+    // 地址里的 // 用 \x2f 拆开写，避免校验器把 URL 当成注释
+    var API_BASE = 'https:' + '\x2f\x2f' + 'note.example.com/api';
+    var SCRIPT_SRC = 'https:' + '\x2f\x2f' + 'note.example.com/notepad.js';
     var SCRIPT_ID = 'sj-note-script';
 
-    // 等页面 + 拾光 • 导航 主应用跑起来再挂，防止和主线程初始化竞争
+    // 等页面 + 导航站主应用跑起来再挂，防止和主线程初始化竞争
     function whenReady(fn) {
       var fired = false;
       function go() { if (!fired) { fired = true; setTimeout(fn, 0); } }
@@ -421,7 +425,7 @@ server {
 
 分享出去的那篇，左侧列表里会带一个「已分享」小角标，编辑区右上角的分享按钮也会亮起来——一眼就能看出哪些文章正在对外可读。
 
-**链接里的域名是自动识别的**：你从哪个地址打开随手记（`http://fn.073877.xyz:8099`、`https://note.xxx.com`、内网 IP 都行），生成的分享链接就用哪个地址，不会写死。前面挂了 Nginx / Cloudflare 这类反代也没问题，会认 `X-Forwarded-Proto` / `X-Forwarded-Host`。
+**链接里的域名是自动识别的**：你从哪个地址打开随手记（`https://你的域名`、`http://192.168.1.10:8099`、内网 IP 都行），生成的分享链接就用哪个地址，不会写死。前面挂了 Nginx / Cloudflare 这类反代也没问题，会认 `X-Forwarded-Proto` / `X-Forwarded-Host`。
 
 想固定成一个正式域名（比如面板是内网打开、分享要给外网看），加一个环境变量即可：
 
@@ -458,12 +462,86 @@ node server/adduser.js del fulei             # 删除账号（笔记保留，重
 | 文件 | 内容 |
 | --- | --- |
 | `data/notes/<id>.json` | **一条笔记一个 JSON**，真正的数据源；坏一条不影响其它，单独拷走也能留档 |
+| `data/users/<账号>.json` | **按账号存的笔记 + 文件夹**（当前版本的主数据，`notes/` 与之同步） |
 | `data/notes.json` | 全部笔记的单文件快照（兼容老版本，每次保存同步更新） |
 | `data/notes.json.bak` | 上一版快照，`notes.json` 读坏时启动会自动回滚 |
 | `data/notes-trash/` | 删掉的笔记文件挪到这里（不硬删），想找回就挪回 `data/notes/` 再重启 |
 | `data/users.json` | 账号与 scrypt 密码哈希 |
+| `data/uploads/` | 上传的图片（头像、笔记插图），文件名 `u_<时间戳><随机>.png` |
+| `data/logs/` | 运行日志 `app-YYYYMMDD.log`，只记启动、异常和 5xx，默认保留 14 天（`LOG_KEEP_DAYS` 可改） |
 | `data/config.json` | 初始化标记、密码更新时间 |
 | `data/secret.key` | 登录 token 签名密钥，**首次启动自动生成**；删了等于所有人下线 |
+
+## 七点半、备份与恢复（强烈建议）
+
+所有笔记、账号、图片都在这一个 `data/` 目录里，**没有第二份**。目录没了就是全丢。每天自动备一份、每季度真恢复一次，是这套程序唯一必须做的运维动作。
+
+仓库里已带两个脚本，服务器上不需要装任何东西：
+
+| 脚本 | 干什么 |
+| --- | --- |
+| `scripts/backup.sh` | 打包 `data/`（跳过 `logs/`）→ 立刻自检包可读 → 写一份 `.sha256` → 只留最近 7 份 |
+| `scripts/restore.sh` | 校验 sha256 / gzip → 解到临时目录 → 打印体检结果（笔记数、图片数、密钥、账号） |
+
+### 1. 先手动跑一次，确认能出包
+
+```bash
+bash scripts/backup.sh
+# 默认输出 ./backups/suishouji-data-20261223-033000.tar.gz + 同名 .sha256
+```
+
+想备到另一块盘或网盘同步目录：
+
+```bash
+DATA_DIR=/vol1/1000/docker/suishouji/data \
+DEST=/vol2/backup/suishouji \
+KEEP=14 \
+bash scripts/backup.sh
+```
+
+> ⚠️ `DEST` 一定要指到**另一块盘或网盘同步目录**。备份包和原数据放同一块盘，盘坏了两个一起没。
+
+### 2. 挂成每天自动跑
+
+飞牛 NAS：控制面板 → 计划任务 → 新增 → 自定义脚本，用户选 `root`，周期「每天」，命令填：
+
+```bash
+cd /vol1/1000/docker/suishouji && DATA_DIR=./data DEST=/vol2/backup/suishouji bash scripts/backup.sh >> /vol2/backup/suishouji/cron.log 2>&1
+```
+
+用 SSH + `crontab -e` 也行：
+
+```cron
+30 3 * * * cd /vol1/1000/docker/suishouji && DATA_DIR=./data DEST=/vol2/backup/suishouji bash scripts/backup.sh >> /vol2/backup/suishouji/cron.log 2>&1
+```
+
+跑完看一眼 `$DEST/backup.log`，每天多一行就说明在正常工作。
+
+### 3. 每季度真恢复一次（这步不能省）
+
+没演练过的备份不算备份——真出事那天才发现包是空的、或少了 `secret.key`，就来不及了。恢复脚本默认只解到 `./data-restore`，不碰生产数据：
+
+```bash
+bash scripts/restore.sh backups/suishouji-data-20261223-033000.tar.gz
+```
+
+对上三件事就算通过：**笔记文件数**和你印象里差不多、**图片数**不为 0、`secret.key` 与 `users.json` 都在。验完把 `data-restore/` 删掉即可。
+
+### 4. 真出事时的恢复五步
+
+```bash
+cd /vol1/1000/docker/suishouji
+docker compose stop suishouji
+mv data data.old-$(date +%Y%m%d-%H%M%S)      # 原目录留底，先别删
+bash scripts/restore.sh /vol2/backup/suishouji/xxx.tar.gz ./data
+docker compose start suishouji
+```
+
+打开页面登录，翻几篇老笔记、看一张图片，确认能读，再决定删不删 `data.old-*`。
+
+- **`secret.key` 必须一起恢复**，否则所有设备都要重新登录。
+- 恢复后目录属主保持和原来一致（NAS 上一般是 `1000:1000`），否则容器写不进去。
+- 只想找回某一篇笔记，不用整体恢复：包里解出那一个 JSON，放回 `data/notes/` 再重启即可。
 
 ## 八、接口
 
@@ -682,13 +760,22 @@ docker stats --no-stream suishouji           # 面板口径，含可回收缓存
 
 ## 十三、排错速查
 
+### 出错了先看哪里：两处日志
+
+| 看什么 | 位置 | 里面有什么 |
+| --- | --- | --- |
+| 程序错误日志（带堆栈，保留 14 天） | `./data/logs/app-YYYYMMDD.log` | 启动信息、未捕获异常、所有 5xx |
+| 容器标准输出（容器重建就没了） | `docker logs --tail 100 suishouji` | 启动时的载入信息、崩溃堆栈 |
+
+只记启动、异常和 5xx，正常请求不记，所以文件很小，可以直接 `tail -f` 盯着。保留天数改环境变量 `LOG_KEEP_DAYS`。前端白屏、按钮没反应这类问题不在服务端日志里，按 F12 看 Console。
+
 ### 更新完了还是老版本？
 
 先看版本号，别靠感觉：
 
 ```bash
 curl -s http://127.0.0.1:8099/api/health
-# {"ok":true,"name":"suishouji","version":"1.2.1",...}
+# {"ok":true,"name":"suishouji","version":"1.2.2",...}
 ```
 
 - 版本没变 → 文件根本没进容器。最常见的原因是 `docker compose up -d --build`：它按宿主上的源码目录重新构建，而宿主目录往往是**旧代码**，一重建就把容器里的新版盖回去。要更新就两条路，别混用：

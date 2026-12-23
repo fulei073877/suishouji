@@ -59,4 +59,11 @@ services:
     volumes:
       # 笔记、账号、图片都在这里，备份就备份这个文件夹
       - ./data:/data
+    # 容器标准输出限量滚动：单文件 10MB、最多 3 个
+    # 程序自己的错误日志在 ./data/logs/app-YYYYMMDD.log（保留 14 天，可改 LOG_KEEP_DAYS）
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: always

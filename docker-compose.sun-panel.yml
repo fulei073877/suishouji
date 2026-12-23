@@ -14,7 +14,7 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
-    image: suishouji:1.1.0
+    image: suishouji:1.2.2
     container_name: suishouji
     restart: unless-stopped
     # 和 Sun-Panel 一样用 host 网络：反代、跨容器访问都不用记 IP
@@ -34,6 +34,13 @@ services:
       # TOKEN_SECRET: "改成你自己的长随机串"
     volumes:
       - ./data:/data
+    # 容器标准输出限量滚动：单文件 10MB、最多 3 个
+    # 程序自己的错误日志在 ./data/logs/app-YYYYMMDD.log（保留 14 天，可改 LOG_KEEP_DAYS）
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # ---------- Sun-Panel 导航站 ----------
   Sun-Panel:

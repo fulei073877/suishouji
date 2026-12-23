@@ -59,7 +59,7 @@
   })();
 
   var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order',
-    fold: 'sj_note_folders', folders: 'sj_note_folder_list' };
+    fold: 'sj_note_folders', folders: 'sj_note_folder_list', theme: 'sj_note_theme' };
   var dragState = { id: null, fid: null, folderTarget: null, noteTarget: null, justDragged: false };
   var state = {
     notes: [],
@@ -77,6 +77,7 @@
     mode: 'edit',        // edit | preview
     view: 'list',        // 手机端：list 列表页 | detail 详情页
     displayName: '',
+    avatar: '',          // 上传的头像地址（/api/uploads/xxx），空则用名字首字
     query: '',
     online: true,
     opening: false,
@@ -168,11 +169,13 @@
   /* ================= 样式 ================= */
   var CSS = [
     ':root{--sj-radius:18px;--sj-accent:#7c9cff;--sj-accent-2:#9d7cff;}',
-    '.sj-dark,.sj-light{--sj-bg:rgba(19,21,33,.82);--sj-bg-solid:#171a27;--sj-surface:rgba(255,255,255,.055);',
-    '--sj-surface-2:rgba(255,255,255,.09);--sj-border:rgba(255,255,255,.11);--sj-border-2:rgba(255,255,255,.2);',
+    // 玻璃磨砂底：半透明 + 背景模糊。深色主题压暗一点、模糊浅一点
+    '.sj-dark,.sj-light{--sj-bg:rgba(22,25,40,.60);--sj-bg-solid:#171a27;--sj-surface:rgba(255,255,255,.055);',
+    '--sj-glass:blur(26px) saturate(160%);--sj-surface-2:rgba(255,255,255,.09);--sj-border:rgba(255,255,255,.11);--sj-border-2:rgba(255,255,255,.2);',
     '--sj-text:#eef1fa;--sj-text-2:rgba(238,241,250,.62);--sj-text-3:rgba(238,241,250,.38);--sj-shadow:0 24px 70px rgba(3,6,20,.5);',
     '--sj-blog-bg:rgba(124,156,255,.18);--sj-blog-fg:#b9c8ff;}',
-    '.sj-light{--sj-bg:rgba(255,255,255,.9);--sj-bg-solid:#fff;--sj-surface:rgba(16,22,45,.045);',
+    // 浅色主题：白玻璃，模糊更重，透着外面的亮色
+    '.sj-light{--sj-bg:rgba(255,255,255,.72);--sj-bg-solid:#fff;--sj-glass:blur(30px) saturate(190%);--sj-surface:rgba(16,22,45,.045);',
     '--sj-surface-2:rgba(16,22,45,.075);--sj-border:rgba(16,22,45,.1);--sj-border-2:rgba(16,22,45,.18);',
     '--sj-text:#182033;--sj-text-2:rgba(24,32,51,.62);--sj-text-3:rgba(24,32,51,.38);--sj-shadow:0 24px 70px rgba(20,26,60,.18);',
     '--sj-blog-bg:rgba(70,105,255,.12);--sj-blog-fg:#3b56c9;}',
@@ -193,7 +196,7 @@
     '#sj-note-panel{position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%) scale(.97);',
     'width:min(1220px,95vw);height:min(820px,90vh);display:none;flex-direction:column;overflow:hidden;',
     'background:var(--sj-bg);color:var(--sj-text);border:1px solid var(--sj-border);border-radius:var(--sj-radius);',
-    'box-shadow:var(--sj-shadow);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);',
+    'box-shadow:var(--sj-shadow);backdrop-filter:var(--sj-glass);-webkit-backdrop-filter:var(--sj-glass);',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;',
     'font-size:14px;line-height:1.6;opacity:0;transition:opacity .18s ease,transform .18s ease;}',
     '#sj-note-panel.sj-open{display:flex;}',
@@ -202,8 +205,17 @@
     /* 独立版：整页就是程序 */
     '#sj-note-root.sj-standalone #sj-note-fab,',
     '#sj-note-root.sj-standalone #sj-note-mask{display:none !important;}',
+    // 独立版整页：给面板底下铺一层主题底色 + 两团色光，玻璃才有东西可磨
+    '#sj-note-root.sj-standalone{background:linear-gradient(160deg,#f3f6ff,#fbfcff 42%,#edf2ff);}',
+    '.sj-dark#sj-note-root.sj-standalone{background:linear-gradient(160deg,#0b1020,#141a2c 46%,#0a0e1a);}',
+    '#sj-note-root.sj-standalone::before{content:"";position:fixed;inset:-18%;z-index:0;pointer-events:none;',
+    'background:radial-gradient(58% 48% at 12% 6%,rgba(124,156,255,.55),transparent 70%),',
+    'radial-gradient(52% 44% at 88% 84%,rgba(157,124,255,.48),transparent 72%),',
+    'radial-gradient(42% 38% at 72% 8%,rgba(96,214,255,.30),transparent 70%);filter:blur(46px);}',
+    // 浅色底下光斑压一档，免得白玻璃透出来发脏
+    '.sj-light#sj-note-root.sj-standalone::before{opacity:.72;}',
     '#sj-note-root.sj-standalone #sj-note-panel{width:100vw;height:100vh;height:100dvh;max-height:none;left:0;top:0;',
-    'transform:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}',
+    'transform:none;border:0;border-radius:0;box-shadow:none;}',
     '#sj-note-root.sj-standalone #sj-note-panel.sj-in{transform:none;}',
     '#sj-note-root.sj-standalone #sj-note-panel .sj-head{border-radius:0;}',
     '#sj-note-root.sj-standalone #sj-close-btn{display:none;}',
@@ -707,6 +719,11 @@
 
     /* 移动端：列表页 → 详情页（整页切换，不再用窄抽屉） */
     '@media (max-width:760px){',
+    /* 手机整屏磨砂面积大、GPU 吃不消，模糊降一档、底色压得更实，滑动才跟手 */
+    '.sj-dark,.sj-light{--sj-glass:blur(12px) saturate(140%);}',
+    '.sj-dark{--sj-bg:rgba(22,25,40,.82);}',
+    '.sj-light{--sj-bg:rgba(255,255,255,.86);}',
+    '#sj-note-root.sj-standalone::before{filter:blur(26px);}',
     '#sj-note-fab{width:60px;height:60px;}#sj-note-fab .sj-fab-icon{width:46px;height:46px;}',
     '#sj-note-panel{width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border-radius:0;left:0;top:0;transform:none;}',
     '#sj-note-panel.sj-in{transform:none;}',
@@ -777,6 +794,21 @@
     '#sj-note-preview th,#sj-note-preview td{word-break:break-word;overflow-wrap:anywhere;white-space:normal;}',
     '#sj-note-preview a,#sj-note-preview h1,#sj-note-preview h2,#sj-note-preview h3,#sj-note-preview h4{word-break:break-word;overflow-wrap:anywhere;}',
     '#sj-note-preview img,#sj-note-preview video,#sj-note-preview iframe{max-width:100%;height:auto;}',
+    /* 玻璃磨砂兜底：不支持背景模糊的浏览器退回实色底，别让文字发虚 */
+    '@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){',
+    '.sj-light,.sj-dark{--sj-bg:var(--sj-bg-solid);}}',
+    /* 后台「外观」：主题三选一 */
+    '.sj-theme-seg{margin-left:0;}',
+    /* 后台「称呼」：头像上传 */
+    '.sj-ava-row{display:flex;align-items:center;gap:12px;margin:2px 0 12px;}',
+    '.sj-ava-pv{width:54px;height:54px;flex:0 0 auto;border-radius:16px;background:rgba(0,0,0,.04) center/cover no-repeat;',
+    'border:1px dashed var(--sj-border-2);display:flex;align-items:center;justify-content:center;',
+    'font-size:18px;font-weight:600;color:var(--sj-text-3);overflow:hidden;}',
+    '.sj-ava-pv.sj-ava-pv-img{border-style:solid;border-color:var(--sj-border);background-color:transparent;}',
+    '.sj-ava-acts{display:flex;gap:8px;flex-wrap:wrap;}',
+    /* 欢迎页：上传的头像铺满圆角方块 */
+    '.sj-wel-ava.sj-wel-ava-img{background-size:cover;background-position:center;background-repeat:no-repeat;',
+    'border:1px solid var(--sj-border);box-shadow:0 4px 12px rgba(20,26,60,.16);}',
     '.sj-list::-webkit-scrollbar,#sj-note-preview::-webkit-scrollbar,#sj-note-input::-webkit-scrollbar{width:8px;height:8px;}',
     '.sj-list::-webkit-scrollbar-thumb,#sj-note-preview::-webkit-scrollbar-thumb,#sj-note-input::-webkit-scrollbar-thumb{',
     'background:var(--sj-border-2);border-radius:8px;}'
@@ -784,8 +816,7 @@
 
   /* ================= DOM ================= */
   function buildDOM() {
-    var themeClass = CFG.theme === 'light' ? 'sj-light' : CFG.theme === 'dark' ? 'sj-dark'
-      : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'sj-light' : 'sj-dark');
+    var themeClass = resolveTheme() === 'light' ? 'sj-light' : 'sj-dark';
 
     var root = document.createElement('div');
     root.id = 'sj-note-root';
@@ -925,15 +956,36 @@
       '  <h4>后台设置</h4><p id="sj-set-summary">读取中…</p>',
       '  <div class="sj-set-tabs" id="sj-set-tabs">',
       '    <button data-tab="profile" class="sj-on">称呼</button>',
+      '    <button data-tab="look">外观</button>',
       '    <button data-tab="pass">密码</button>',
 
       '    <button data-tab="about">概览</button>',
       '  </div>',
       '  <div class="sj-modal-body">',
       '    <section class="sj-tabpage sj-on" data-tab="profile">',
+      '      <div class="sj-ava-row">',
+      '        <div class="sj-ava-pv" id="sj-set-ava-pv" title="头像预览"></div>',
+      '        <div>',
+      '          <div class="sj-set-hint" style="margin:0 0 8px;">头像显示在登录后的欢迎页；不上传就用称呼首字</div>',
+      '          <div class="sj-ava-acts">',
+      '            <button class="sj-btn" id="sj-set-ava-pick">上传头像</button>',
+      '            <button class="sj-btn" id="sj-set-ava-clear">用文字头像</button>',
+      '          </div>',
+      '        </div>',
+      '      </div>',
+      '      <input type="file" id="sj-set-ava-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>',
       '      <div class="sj-field"><label>显示称呼（面板左上角显示的名字）</label><input id="sj-set-name" type="text" maxlength="24" placeholder="比如 拾光 / FuLei"></div>',
       '      <div class="sj-set-hint">留空就只显示一句问候语（早上好、下午好等）。</div>',
       '      <button class="sj-btn sj-primary" id="sj-set-name-save">保存称呼</button>',
+      '    </section>',
+      '    <section class="sj-tabpage" data-tab="look">',
+      '      <div class="sj-set-hint" style="margin:0 0 10px;">选「跟随系统」时，手机/电脑切深浅色，面板会跟着变。</div>',
+      '      <div class="sj-seg sj-theme-seg" id="sj-theme-seg">',
+      '        <button data-theme="auto">跟随系统</button>',
+      '        <button data-theme="light">浅色</button>',
+      '        <button data-theme="dark">深色</button>',
+      '      </div>',
+      '      <div class="sj-set-hint" style="margin-top:12px;">面板按主题走玻璃磨砂：半透明底 + 背景模糊，深浅两套都配好了。</div>',
       '    </section>',
       '    <section class="sj-tabpage" data-tab="pass">',
       '      <div class="sj-field"><label>当前密码</label><input id="sj-set-old" type="password" autocomplete="current-password"></div>',
@@ -1024,6 +1076,7 @@
       'sj-set-btn', 'sj-set-modal', 'sj-set-summary', 'sj-set-warn', 'sj-set-old', 'sj-set-new', 'sj-set-new2',
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export',
       'sj-set-name', 'sj-set-name-save',
+      'sj-set-ava-pv', 'sj-set-ava-pick', 'sj-set-ava-clear', 'sj-set-ava-file', 'sj-theme-seg',
       'sj-share-btn', 'sj-share-modal', 'sj-share-url', 'sj-share-hint', 'sj-share-copy', 'sj-share-stop',
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
       'sj-pop'
@@ -1840,9 +1893,12 @@
     var name = state.displayName || '';
     var g = typeof greeting === 'function' ? greeting() : '你好';
     hi.textContent = name ? g + '，' + name : g;
-    if (ava) {                                       // 有名字就显示首字，没登录就用品牌标
-      ava.classList.toggle('sj-wel-ava-txt', !!name);
-      ava.textContent = name ? name.slice(0, 1) : '';
+    if (ava) {   // 上传了头像优先用图片；否则有名字显示首字；都没登录就用品牌标
+      var av = state.avatar || '';
+      ava.classList.toggle('sj-wel-ava-img', !!av);
+      ava.classList.toggle('sj-wel-ava-txt', !av && !!name);
+      ava.style.backgroundImage = av ? 'url("' + av + '")' : '';
+      ava.textContent = (!av && name) ? name.slice(0, 1) : '';
     }
     var noteCount = state.notes.length;
     var folders = (state.folders || []).length;
@@ -3480,7 +3536,61 @@
     els['sj-set-kv'].innerHTML = '';
     els['sj-set-warn'].innerHTML = '';
     setSetTab('profile');
+    paintThemeSeg();
+    paintAvatarPreview();
     refreshSettings();
+  }
+
+  /* ================= 主题（跟随系统 / 浅色 / 深色） ================= */
+  function themeMode() {
+    var m = '';
+    try { m = LSX.getItem(LS.theme) || ''; } catch (e) { m = ''; }
+    if (m !== 'light' && m !== 'dark' && m !== 'auto') m = CFG.theme || 'auto';
+    if (m !== 'light' && m !== 'dark') m = 'auto';
+    return m;
+  }
+
+  function systemTheme() {
+    try {
+      return (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    } catch (e) { return 'dark'; }
+  }
+
+  function resolveTheme() {
+    var m = themeMode();
+    return m === 'auto' ? systemTheme() : m;
+  }
+
+  function paintThemeSeg() {
+    var seg = els['sj-theme-seg'];
+    if (!seg) return;
+    var m = themeMode();
+    Array.prototype.forEach.call(seg.querySelectorAll('button[data-theme]'), function (b) {
+      b.classList.toggle('sj-on', b.getAttribute('data-theme') === m);
+    });
+  }
+
+  function applyTheme(mode) {
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'auto') mode = 'auto';
+    try { LSX.setItem(LS.theme, mode); } catch (e) {}
+    var root = document.getElementById('sj-note-root');
+    if (root) {
+      var t = resolveTheme();
+      root.classList.remove('sj-light', 'sj-dark');
+      root.classList.add(t === 'light' ? 'sj-light' : 'sj-dark');
+    }
+    paintThemeSeg();
+  }
+
+  // 选「跟随系统」时，系统切深浅色要实时跟着变
+  function watchSystemTheme() {
+    if (!window.matchMedia) return;
+    try {
+      var mq = matchMedia('(prefers-color-scheme: light)');
+      var fn = function () { if (themeMode() === 'auto') applyTheme('auto'); };
+      if (mq.addEventListener) mq.addEventListener('change', fn);
+      else if (mq.addListener) mq.addListener(fn);
+    } catch (e) {}
   }
 
   // 按时辰给一句问候，跨了时间段再打开面板会自己更新
@@ -3509,7 +3619,8 @@
       state.settings = s;
       if (s.currentUser && !state.user) state.user = s.currentUser;   // 只有 token 时把账号名补回来
       setUserLabel(s.displayName || '');
-      if (!state.currentId) renderWelcome();     // 欢迎页的称呼跟着资料走
+      state.avatar = s.avatar || '';
+      if (!state.currentId) renderWelcome();     // 欢迎页的称呼和头像跟着资料走
     }).catch(function () {});
   }
 
@@ -3521,6 +3632,9 @@
         ? '<div class="sj-warnbar"><span>⚠</span><span>检测到是旧版本安装，密码可能还是默认的，建议现在就改掉。</span></div>' : '';
       els['sj-set-dir'].textContent = s.dataDir;
       els['sj-set-name'].value = s.displayName || '';
+      state.avatar = s.avatar || '';
+      paintAvatarPreview();
+      paintThemeSeg();
       els['sj-set-storage'].innerHTML = '<span class="sj-chip">笔记 ' + s.notes.total + ' 条</span>' +
         '<span class="sj-chip">占用 ' + fmtBytes(s.storage.bytes) + '</span>' +
         '<span class="sj-chip">' + s.storage.files.length + ' 个文件</span>' +
@@ -3548,12 +3662,98 @@
     btn.textContent = '保存中…';
     api('/settings/profile', { method: 'POST', body: { displayName: name } })
       .then(function (data) {
-        setUserLabel(data.displayName || '');
+        state.displayName = data.displayName || '';
+        setUserLabel(state.displayName);
+        if (!state.currentId) renderWelcome();   // 欢迎页的称呼和首字头像跟着变
         toast(data.displayName ? '称呼已保存：' + data.displayName : '称呼已清空');
         return refreshSettings();
       })
       .catch(function (e) { toast(e.message || '保存失败'); })
       .then(function () { btn.disabled = false; btn.textContent = '保存称呼'; });
+  }
+
+  /* ================= 头像 ================= */
+  function paintAvatarPreview() {
+    var pv = els['sj-set-ava-pv'];
+    if (!pv) return;
+    if (state.avatar) {
+      pv.style.backgroundImage = 'url("' + state.avatar + '")';
+      pv.classList.add('sj-ava-pv-img');
+    } else {
+      pv.style.backgroundImage = 'url("' + LOGO_IMG + '")';
+      pv.classList.remove('sj-ava-pv-img');
+    }
+    pv.textContent = '';
+  }
+
+  function setAvatar(url) {
+    state.avatar = url || '';
+    paintAvatarPreview();
+    renderWelcome();
+  }
+
+  // 居中裁成 256×256 再压缩：几 MB 的原图也不至于把接口撑爆
+  // 透明度判断很关键：贴纸类透明底图如果压成 JPEG，透明区域会变成黑色一块
+  function squareAvatarDataUrl(img) {
+    var S = 256;
+    var cv = document.createElement('canvas');
+    cv.width = S; cv.height = S;
+    var g = cv.getContext('2d');
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    var side = Math.min(iw, ih);
+    g.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, S, S);
+    var keepAlpha = false;
+    try {
+      var px = g.getImageData(0, 0, S, S).data;
+      for (var i = 3; i < px.length; i += 4) {
+        if (px[i] < 250) { keepAlpha = true; break; }
+      }
+    } catch (e) { keepAlpha = false; }   // 跨域图片读不了像素，退回 JPEG
+    // PNG 保留透明通道；不透明的照片走 JPEG 更小
+    return keepAlpha ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.9);
+  }
+
+  function sendAvatar(dataUrl) {
+    var btn = els['sj-set-ava-pick'];
+    var name = (els['sj-set-name'].value || '').trim();
+    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+    return api('/settings/profile', { method: 'POST', body: { displayName: name, avatar: dataUrl } })
+      .then(function (d) {
+        state.displayName = d.displayName || '';
+        setUserLabel(state.displayName);
+        if (!state.currentId) renderWelcome();
+        setAvatar(d.avatar || '');
+        toast(d.avatar ? '头像已更新' : '已改用文字头像');
+        refreshSettings();
+      })
+      .catch(function (e) { toast(e.message || '设置失败'); })
+      .then(function () { if (btn) { btn.disabled = false; btn.textContent = '上传头像'; } });
+  }
+
+  function pickAvatar() {
+    if (els['sj-set-ava-file']) els['sj-set-ava-file'].click();
+  }
+
+  function onAvatarFile(e) {
+    var f = e.target.files && e.target.files[0];
+    try { e.target.value = ''; } catch (err) { void err; }
+    if (!f) return;
+    if (!/^image\//.test(f.type || '')) return toast('挑一张图片');
+    if (f.size > 8 * 1024 * 1024) return toast('图片太大，选 8MB 以内的');
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () { sendAvatar(squareAvatarDataUrl(img)); };
+      img.onerror = function () { toast('这张图读不了，换一张试试'); };
+      img.src = String(fr.result);
+    };
+    fr.onerror = function () { toast('读取图片失败'); };
+    fr.readAsDataURL(f);
+  }
+
+  function clearAvatar() {
+    if (!state.avatar) return toast('现在就是文字头像');
+    sendAvatar('');
   }
 
   function savePassword() {
@@ -4168,6 +4368,13 @@
     });
     els['sj-set-name-save'].addEventListener('click', saveDisplayName);
     els['sj-set-name'].addEventListener('keydown', function (e) { if (e.key === 'Enter') saveDisplayName(); });
+    if (els['sj-set-ava-pick']) els['sj-set-ava-pick'].addEventListener('click', pickAvatar);
+    if (els['sj-set-ava-clear']) els['sj-set-ava-clear'].addEventListener('click', clearAvatar);
+    if (els['sj-set-ava-file']) els['sj-set-ava-file'].addEventListener('change', onAvatarFile);
+    if (els['sj-theme-seg']) els['sj-theme-seg'].addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-theme]');
+      if (b) applyTheme(b.getAttribute('data-theme'));
+    });
     els['sj-set-export'].addEventListener('click', exportAllJSON);
     els['sj-setup-submit'].addEventListener('click', submitSetup);
     ['sj-setup-pass', 'sj-setup-pass2'].forEach(function (id) {
@@ -4386,6 +4593,8 @@
       buildDOM();
       cacheEls();
       bind();
+      paintThemeSeg();
+      watchSystemTheme();
       // 记住上次是收起还是展开列表
       try {
         if (LSX.getItem(SIDE_LS) === '1') {

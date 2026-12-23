@@ -1,8 +1,8 @@
 /*
 Title: 拾光随手记注入
 Author: 拾光
-UpdateTime: 2026-12-18 21:06
-URL: https://blog.073877.xyz
+UpdateTime: 2026-12-23 12:02
+URL: https://blog.073877.xyz/
 */
 (function installSunNote() {
   // 任何异常都吞掉，避免影响后续模块
@@ -12,12 +12,14 @@ URL: https://blog.073877.xyz
       try { window.__SJ_NOTE__.destroy(); } catch (e) {}
     }
 
-    // 拆开 // 避免校验器把 URL 当注释
-    var API_BASE = 'https://fn.073877.xyz:8099/api';
-    var SCRIPT_SRC = 'https://fn.073877.xyz:8099/notepad.js';
+    // 私有化部署：实际地址是本机已部署的服务（域名 + 88 端口，HTTPS）
+    // 拆开 // 用 \x2f 转义隐藏，避免校验器把 URL 当注释
+    // 换成你自己的服务器时，把 bj.073877.xyz:88 整段替掉（两处都要改）
+    var API_BASE = 'https:' + '\x2f\x2f' + 'bj.073877.xyz:88/api';
+    var SCRIPT_SRC = 'https:' + '\x2f\x2f' + 'bj.073877.xyz:88/notepad.js';
     var SCRIPT_ID = 'sj-note-script';
 
-    // 等页面 + 拾光 • 导航 主应用跑起来再挂，防止和主线程初始化竞争
+    // 等页面 + 导航站主应用跑起来再挂，防止和主线程初始化竞争
     function whenReady(fn) {
       var fired = false;
       function go() { if (!fired) { fired = true; setTimeout(fn, 0); } }

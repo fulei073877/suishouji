@@ -16,6 +16,13 @@ Sun-Panel/
 # ===== 已弃用的前端依赖（Vditor 方案已回退，约 5MB）=====
 client/vendor/
 
+# ===== 安卓 App：签名私钥与打包产物，绝不能进仓库 =====
+# signing 里是签名私钥（泄露可被签出"官方"升级包，丢失则再也无法覆盖安装）
+手机APP/signing/
+手机APP/build/
+**/*.keystore
+**/*.jks
+
 # ===== 依赖与构建产物 =====
 node_modules/
 npm-debug.log*
@@ -28,6 +35,11 @@ desktop.ini
 .idea/
 .vscode/
 *.log
+
+# ===== 备份产物（scripts/backup.sh 的输出，含密钥与笔记，绝不能进仓库）=====
+backups/
+data-restore/
+data.old-*/
 
 # ===== 本地磁盘管理审计日志（不进仓库）=====
 .disk-manager/

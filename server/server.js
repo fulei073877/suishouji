@@ -69,6 +69,7 @@ function writeJSON(file, data) {
 
 let dataDir = DATA_DIR;
 let notesFile, notesDir, notesTrashDir, usersFile, secretFile, configFile, uploadsDir, foldersFile, accountsDir;
+let logsDir = '';
 
 function setPaths(dir) {
   dataDir = dir;
@@ -81,6 +82,38 @@ function setPaths(dir) {
   foldersFile = path.join(dir, 'folders.json');           // 老版本的文件夹快照（迁移后只读）
   accountsDir = path.join(dir, 'users');                  // 按账号存放：users/<用户名>.json
   uploadsDir = path.join(dir, 'uploads');
+  logsDir = path.join(dir, 'logs');                       // 运行日志：logs/app-YYYYMMDD.log
+}
+
+/* ---------------- 运行日志（写进 DATA_DIR/logs，按天一个文件） ---------------- */
+
+const LOG_KEEP_DAYS = Number(process.env.LOG_KEEP_DAYS || 14);
+
+function two(n) { return String(n).padStart(2, '0'); }
+
+/* 落盘失败绝不影响请求：整个函数吞异常，日志只是旁路 */
+function logLine(level, msg) {
+  const now = new Date();
+  const line = '[' + now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate())
+    + ' ' + two(now.getHours()) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds())
+    + '] [' + level + '] ' + msg + '\n';
+  try {
+    if (!logsDir) return;
+    fs.mkdirSync(logsDir, { recursive: true });
+    fs.appendFileSync(path.join(logsDir, 'app-' + now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + '.log'), line);
+  } catch (e) { /* 磁盘满、只读挂载之类，忽略 */ }
+}
+
+/* 启动时清掉过期日志，免得长期跑把盘写满 */
+function pruneLogs() {
+  try {
+    const limit = Date.now() - Math.max(1, LOG_KEEP_DAYS) * 86400000;
+    for (const n of fs.readdirSync(logsDir)) {
+      if (!/^app-\d{8}\.log$/.test(n)) continue;
+      const f = path.join(logsDir, n);
+      try { if (fs.statSync(f).mtimeMs < limit) fs.unlinkSync(f); } catch (e) {}
+    }
+  } catch (e) {}
 }
 
 /* 账号名 → 文件名（只留安全字符，避免路径穿越） */
@@ -499,6 +532,7 @@ function corsHeaders(req) {
 }
 
 function send(res, req, status, data) {
+  if (status >= 500) logLine('ERROR', (req && req.method || 'GET') + ' ' + (req && req.url || '/') + ' -> ' + status + (data && data.error ? ' ' + data.error : ''));
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -587,7 +621,18 @@ function passProblem(pass) {
 
 /* ---------------- 路由 ---------------- */
 
-const server = http.createServer(async (req, res) => {
+/* 兜住整个请求：未捕获异常落盘 + 回 500，不让进程带着半截响应活下去 */
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    logLine('ERROR', (req.method || 'GET') + ' ' + (req.url || '/') + ' 未捕获异常: ' + ((err && err.stack) || err));
+    try {
+      if (!res.headersSent) send(res, req, (err && err.status) || 500, { error: '服务器内部错误' });
+      else res.end();
+    } catch (e) {}
+  });
+});
+
+async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   const method = req.method || 'GET';
@@ -823,6 +868,7 @@ const server = http.createServer(async (req, res) => {
       appDir: APP_DIR,
       currentUser: auth.u,
       displayName: users[auth.u].displayName || '',
+      avatar: users[auth.u].avatar ? '/api/uploads/' + users[auth.u].avatar : '',
       users: Object.keys(users),
       role: 'admin',
       isAdmin: true,
@@ -855,14 +901,36 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 称呼
+  // 称呼 + 头像
   if (pathname === '/api/settings/profile' && method === 'POST') {
     let body;
     try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
+    const me = users[auth.u] || {};
     const name = String(body.displayName == null ? '' : body.displayName).trim().slice(0, 24);
-    users[auth.u] = { ...users[auth.u], displayName: name };
+    const oldAvatar = String(me.avatar || '');
+    let avatar = oldAvatar;
+    if (typeof body.avatar === 'string') {
+      if (!body.avatar) {
+        avatar = '';
+      } else {
+        try {
+          const saved = saveDataUrlImage(body.avatar);
+          avatar = saved.file;
+        } catch (e) {
+          return send(res, req, e.status || 400, { error: e.message });
+        }
+      }
+      // 换了或清了头像，把旧文件删掉，避免 uploads 里堆废弃文件
+      if (oldAvatar && oldAvatar !== avatar) {
+        try { fs.unlinkSync(path.join(uploadsDir, oldAvatar)); } catch (err) { void err; }
+      }
+    }
+    users[auth.u] = { ...me, displayName: name, avatar };
     writeJSON(usersFile, users);
-    return send(res, req, 200, { ok: true, displayName: name });
+    return send(res, req, 200, {
+      ok: true, displayName: name,
+      avatar: avatar ? '/api/uploads/' + avatar : '',
+    });
   }
 
   if (pathname === '/api/settings/password' && method === 'POST') {
@@ -1096,11 +1164,33 @@ const server = http.createServer(async (req, res) => {
   // 未知接口仍返回 JSON；未知页面返回 404 页面
   if (pathname.startsWith('/api/')) return send(res, req, 404, { error: '接口不存在' });
   return serve404Page(res, req);
-});
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`拾光随手记服务已启动: http://${HOST}:${PORT}`);
   console.log(`数据目录: ${dataDir}`);
+  console.log(`运行日志: ${logsDir}`);
   console.log(`注入脚本: http://<你的服务器>:${PORT}/notepad.js`);
   if (!isInitialized()) console.log('首次部署：打开页面完成初始化（只需设置访问密码）');
+  logLine('INFO', '启动 v' + VERSION + ' · ' + HOST + ':' + PORT + ' · 数据目录 ' + dataDir
+    + ' · 笔记 ' + db.notes.length + ' 条 · 账号 ' + Object.keys(users).length + ' 个');
+  pruneLogs();
 });
+
+/* 进程级异常：先落盘再按默认行为退出，交给容器 restart 策略拉起 */
+process.on('uncaughtException', (err) => {
+  logLine('FATAL', 'uncaughtException: ' + ((err && err.stack) || err));
+  console.error(err);
+  process.exit(1);
+});
+process.on('unhandledRejection', (err) => {
+  logLine('FATAL', 'unhandledRejection: ' + ((err && err.stack) || err));
+  console.error(err);
+  process.exit(1);
+});
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    logLine('INFO', '收到 ' + sig + '，服务退出');
+    process.exit(0);
+  });
+}

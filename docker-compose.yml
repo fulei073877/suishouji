@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: server/Dockerfile
-    image: suishouji:1.1.0
+    image: suishouji:1.2.2
     container_name: suishouji
     restart: unless-stopped
     # 前面有 nginx 反代时建议改成 "127.0.0.1:8099:8099"，不把端口暴露到公网
@@ -26,3 +26,10 @@ services:
       # TOKEN_SECRET: "改成你自己的长随机串"
     volumes:
       - ./data:/data
+    # 容器标准输出限量滚动：单文件 10MB、最多 3 个，长期跑也不会把盘写满
+    # 程序自己的错误日志在 ./data/logs/app-YYYYMMDD.log（保留 14 天，可改 LOG_KEEP_DAYS）
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
