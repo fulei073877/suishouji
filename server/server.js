@@ -453,6 +453,13 @@ function saveDataUrlImage(dataUrl) {
   return { file, size: buf.length };
 }
 
+// 面板背景存两种值：本机上传的只存文件名，外链存完整 http(s) 地址；对外统一给可访问地址
+function bgUrlOf(v) {
+  v = String(v || '');
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v : '/api/uploads/' + v;
+}
+
 loadAll();
 console.log(`[start] 数据目录：${dataDir}`);
 if (!isInitialized()) {
@@ -869,6 +876,7 @@ async function handleRequest(req, res) {
       currentUser: auth.u,
       displayName: users[auth.u].displayName || '',
       avatar: users[auth.u].avatar ? '/api/uploads/' + users[auth.u].avatar : '',
+      bg: bgUrlOf(users[auth.u].bg),
       users: Object.keys(users),
       role: 'admin',
       isAdmin: true,
@@ -931,6 +939,39 @@ async function handleRequest(req, res) {
       ok: true, displayName: name,
       avatar: avatar ? '/api/uploads/' + avatar : '',
     });
+  }
+
+  // 面板背景：可上传图片（dataURL），也可存一个 http(s) 图片地址（含返回图片的接口地址）
+  if (pathname === '/api/settings/background' && method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
+    const me = users[auth.u] || {};
+    const old = String(me.bg || '');
+    let bg = old;
+    if (typeof body.bg === 'string') {
+      const raw = body.bg.trim();
+      if (!raw) {
+        bg = '';
+      } else if (/^data:image\//i.test(raw)) {
+        try {
+          bg = saveDataUrlImage(raw).file;
+        } catch (e) {
+          return send(res, req, e.status || 400, { error: e.message });
+        }
+      } else if (/^https?:\/\/[^\s"'<>]+$/i.test(raw)) {
+        if (raw.length > 2000) return send(res, req, 400, { error: '地址太长了' });
+        bg = raw;
+      } else {
+        return send(res, req, 400, { error: '填 http(s) 开头的图片地址，或者直接上传一张图' });
+      }
+    }
+    // 换掉或清空时，删掉之前上传到本机的那张；外链不用管
+    if (old && old !== bg && !/^https?:\/\//i.test(old)) {
+      try { fs.unlinkSync(path.join(uploadsDir, old)); } catch (err) { void err; }
+    }
+    users[auth.u] = { ...me, bg };
+    writeJSON(usersFile, users);
+    return send(res, req, 200, { ok: true, bg: bgUrlOf(bg) });
   }
 
   if (pathname === '/api/settings/password' && method === 'POST') {

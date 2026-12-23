@@ -173,12 +173,12 @@
     '.sj-dark,.sj-light{--sj-bg:rgba(22,25,40,.60);--sj-bg-solid:#171a27;--sj-surface:rgba(255,255,255,.055);',
     '--sj-glass:blur(26px) saturate(160%);--sj-surface-2:rgba(255,255,255,.09);--sj-border:rgba(255,255,255,.11);--sj-border-2:rgba(255,255,255,.2);',
     '--sj-text:#eef1fa;--sj-text-2:rgba(238,241,250,.62);--sj-text-3:rgba(238,241,250,.38);--sj-shadow:0 24px 70px rgba(3,6,20,.5);',
-    '--sj-blog-bg:rgba(124,156,255,.18);--sj-blog-fg:#b9c8ff;}',
+    '--sj-blog-bg:rgba(124,156,255,.18);--sj-blog-fg:#b9c8ff;--sj-veil:rgba(12,15,28,.74);}',
     // 浅色主题：白玻璃，模糊更重，透着外面的亮色
     '.sj-light{--sj-bg:rgba(255,255,255,.72);--sj-bg-solid:#fff;--sj-glass:blur(30px) saturate(190%);--sj-surface:rgba(16,22,45,.045);',
     '--sj-surface-2:rgba(16,22,45,.075);--sj-border:rgba(16,22,45,.1);--sj-border-2:rgba(16,22,45,.18);',
     '--sj-text:#182033;--sj-text-2:rgba(24,32,51,.62);--sj-text-3:rgba(24,32,51,.38);--sj-shadow:0 24px 70px rgba(20,26,60,.18);',
-    '--sj-blog-bg:rgba(70,105,255,.12);--sj-blog-fg:#3b56c9;}',
+    '--sj-blog-bg:rgba(70,105,255,.12);--sj-blog-fg:#3b56c9;--sj-veil:rgba(255,255,255,.66);}',
 
     '#sj-note-fab{position:fixed;right:' + CFG.right + 'px;bottom:' + CFG.bottom + 'px;width:70px;height:70px;display:flex;',
     'align-items:center;justify-content:center;cursor:pointer;z-index:9998;border:0;background:none;outline:none;',
@@ -201,6 +201,9 @@
     'font-size:14px;line-height:1.6;opacity:0;transition:opacity .18s ease,transform .18s ease;}',
     '#sj-note-panel.sj-open{display:flex;}',
     '#sj-note-panel.sj-in{opacity:1;transform:translate(-50%,-50%) scale(1);}',
+    // 自定义背景：图片铺在面板上，再盖一层主题色的半透明纱，文字照样看得清
+    '#sj-note-panel.sj-has-bg{background-image:linear-gradient(var(--sj-veil),var(--sj-veil)),var(--sj-bg-img);',
+    'background-size:cover;background-position:center;background-repeat:no-repeat;}',
 
     /* 独立版：整页就是程序 */
     '#sj-note-root.sj-standalone #sj-note-fab,',
@@ -608,6 +611,9 @@
     '.sj-setbox .sj-modal-body{height:212px;flex:0 0 auto;overflow-y:auto;margin:0 -2px;padding:0 2px;}',
     '.sj-setbox .sj-field{margin-bottom:6px;gap:4px;}',
     '.sj-setbox .sj-field input{height:32px;}',
+    '.sj-inline{display:flex;gap:8px;align-items:center;}',
+    '.sj-inline input{flex:1 1 auto;min-width:0;}',
+    '.sj-inline .sj-btn{flex:0 0 auto;height:32px;}',
     '.sj-setbox .sj-set-hint{margin-top:4px;line-height:1.5;}',
     '.sj-modal-box.sj-wide .sj-modal-body{overflow-y:auto;margin:0 -4px;padding:2px 4px;}',
     '.sj-setup-hero{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;}',
@@ -632,6 +638,14 @@
     '.sj-set-group .sj-btn{height:34px;}',
     '.sj-set-io{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}',
     '.sj-set-io .sj-btn{flex:1 1 150px;justify-content:center;height:34px;}',
+    '.sj-bg-row{display:flex;gap:10px;align-items:center;margin-bottom:8px;}',
+    '.sj-bg-pv{width:78px;height:50px;flex:0 0 auto;border-radius:10px;border:1px dashed var(--sj-border-2);',
+    'background:var(--sj-bg-solid) center/cover no-repeat;}',
+    '.sj-bg-pv.sj-has{border-style:solid;border-color:var(--sj-border);background-color:transparent;}',
+    '.sj-bg-acts{display:flex;flex-wrap:wrap;gap:8px;}',
+    '.sj-bg-url{display:flex;gap:8px;align-items:center;}',
+    '.sj-bg-url input{flex:1 1 auto;min-width:0;}',
+    '.sj-bg-url .sj-btn{flex:0 0 auto;}',
     '.sj-btn.sj-armed{background:rgba(255,176,32,.16);border-color:rgba(255,176,32,.5);color:#f0b447;}',
     '.sj-light .sj-btn.sj-armed{color:#9a6812;}',
     '@media (max-width:760px){.sj-kv{grid-template-columns:1fr;}.sj-modal-box.sj-wide{width:94vw;}}',
@@ -988,6 +1002,14 @@
       '        <button data-theme="dark">深色</button>',
       '      </div>',
       '      <div class="sj-set-hint" style="margin-top:12px;">面板按主题走玻璃磨砂：半透明底 + 背景模糊，深浅两套都配好了。</div>',
+      '      <div class="sj-field sj-bg-field"><label>自定义背景图</label>',
+      '        <div class="sj-inline"><input id="sj-set-bg-url" type="text" placeholder="https://… 图片地址 / 随机图 API" autocomplete="off" spellcheck="false"><button class="sj-btn" id="sj-set-bg-apply">应用</button></div>',
+      '      </div>',
+      '      <div class="sj-set-hint">填图片地址就能换面板背景，也支持随机图 API（每次打开重新取图）；面板会盖一层主题色纱，文字照样看得清。</div>',
+      '      <div class="sj-set-io">',
+      '        <button class="sj-btn" id="sj-set-bg-upload">上传本地图片</button>',
+      '        <button class="sj-btn" id="sj-set-bg-clear">清除背景</button>',
+      '      </div>',
       '    </section>',
       '    <section class="sj-tabpage" data-tab="pass">',
       '      <div class="sj-field"><label>当前密码</label><input id="sj-set-old" type="password" autocomplete="current-password"></div>',
@@ -1001,10 +1023,10 @@
       '      <div class="sj-path" id="sj-set-dir">—</div>',
       '      <div class="sj-set-meta" id="sj-set-storage"></div>',
       '      <div class="sj-kv" id="sj-set-kv"></div>',
-      '      <div class="sj-set-hint" style="margin:0 0 4px;">备份与恢复：导出的 JSON 包含全部笔记，换服务器或换设备后可以用它导回来</div>',
+      '      <div class="sj-set-hint" style="margin:0 0 4px;">备份与恢复：导出的 JSON 含全部笔记，换服务器或换设备后用它导回来（只接受 .json）</div>',
       '      <div class="sj-set-io">',
       '        <button class="sj-btn" id="sj-set-export">导出全部笔记（JSON）</button>',
-      '        <button class="sj-btn" id="sj-set-import">导入笔记（JSON / MD）</button>',
+      '        <button class="sj-btn" id="sj-set-import">导入笔记（JSON）</button>',
       '      </div>',
       '    </section>',
       '  </div>',
@@ -1083,6 +1105,7 @@
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export', 'sj-set-import',
       'sj-set-name', 'sj-set-name-save',
       'sj-set-ava-pv', 'sj-set-ava-pick', 'sj-set-ava-clear', 'sj-set-ava-file', 'sj-theme-seg',
+      'sj-set-bg-url', 'sj-set-bg-apply', 'sj-set-bg-upload', 'sj-set-bg-clear',
       'sj-share-btn', 'sj-share-modal', 'sj-share-url', 'sj-share-hint', 'sj-share-copy', 'sj-share-stop',
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
       'sj-pop'
@@ -3699,7 +3722,14 @@
     if (!u) return '';
     if (/^(?:[a-z]+:)?\/\//i.test(u) || u.slice(0, 5) === 'data:' || u.slice(0, 5) === 'blob:') return u;
     var base = String(CFG.apiBase || '').replace(/\/api\/?$/, '');
-    return u.charAt(0) === '/' ? base + u : u;
+    // 相对 base（同源托管时是 /api）拼不出绝对地址，交给同源兜底
+    if (base && !/^(?:[a-z]+:)?\/\//i.test(base)) base = '';
+    var out = u.charAt(0) === '/' ? base + u : u;
+    if (out.slice(0, 5) !== 'data:' && out.slice(0, 5) !== 'blob:' && !/^(?:[a-z]+:)?\/\//i.test(out)) {
+      var origin = String((typeof location !== 'undefined' && location.origin) || '');
+      if (/^https?:/i.test(origin)) out = origin + (out.charAt(0) === '/' ? '' : '/') + out;
+    }
+    return out;
   }
 
   function paintAvatarPreview() {
@@ -3793,6 +3823,95 @@
   function clearAvatar() {
     if (!state.avatar) return toast('现在就是文字头像');
     sendAvatar('');
+  }
+
+  /* ================= 外观：自定义背景图 ================= */
+  var BG_LS = 'sj_note_bg';
+  var bgUrl = (function () {
+    try { return String(LSX.getItem(BG_LS) || ''); } catch (e) { return ''; }
+  })();
+
+  // 最长边缩到 1920 再压成 JPEG：几 MB 的原图也不会把接口或浏览器存储撑爆
+  function compressBg(img) {
+    var max = 1920;
+    var w = img.naturalWidth || img.width || 0;
+    var h = img.naturalHeight || img.height || 0;
+    if (!w || !h) return '';
+    var k = Math.min(1, max / Math.max(w, h));
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w * k));
+    cv.height = Math.max(1, Math.round(h * k));
+    var g = cv.getContext('2d');
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82);
+  }
+
+  // 面板上的 .sj-has-bg 规则会拿 --sj-bg-img 铺图，再盖一层主题色纱
+  function paintBg() {
+    var panel = els['sj-note-panel'];
+    if (!panel) return;
+    if (bgUrl) {
+      panel.style.setProperty('--sj-bg-img', 'url("' + bgUrl + '")');
+      panel.classList.add('sj-has-bg');
+    } else {
+      panel.style.removeProperty('--sj-bg-img');
+      panel.classList.remove('sj-has-bg');
+    }
+    var inp = els['sj-set-bg-url'];
+    if (inp && document.activeElement !== inp) inp.value = bgUrl;
+  }
+
+  function setBg(url, hint) {
+    bgUrl = String(url == null ? '' : url).trim();
+    // 只认 http(s)、协议相对地址和本地生成的数据图，别让 javascript: 之类的混进来
+    if (bgUrl && !/^(https?:)?\/\//i.test(bgUrl) && bgUrl.slice(0, 5) !== 'data:') {
+      return toast('地址要以 http:// 或 https:// 开头');
+    }
+    try { if (bgUrl) LSX.setItem(BG_LS, bgUrl); else LSX.removeItem(BG_LS); } catch (err) { void err; }
+    paintBg();
+    if (hint) toast(hint);
+  }
+
+  function onBgFile(e) {
+    try {
+      var f = e.target.files && e.target.files[0];
+      try { e.target.value = ''; } catch (err) { void err; }
+      if (!f) return;
+      if (!/^image\//.test(f.type || '')) return toast('挑一张图片');
+      if (f.size > 12 * 1024 * 1024) return toast('图片太大，选 12MB 以内的');
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var data = compressBg(img);
+            if (!data) return toast('这张图读不了，换一张试试');
+            if (state.token) {
+              toast('正在上传背景…');
+              api('/uploads', { method: 'POST', body: { name: 'bg-' + Date.now() + '.jpg', data: data } })
+                .then(function (d) {
+                  var p = (d && (d.path || (d.file ? '/api/uploads/' + d.file : ''))) || '';
+                  setBg(p ? assetUrl(p) : data, '背景已换成这张图');
+                })
+                .catch(function () { setBg(data, '上传失败，已改用本地背景'); });
+            } else {
+              setBg(data, '背景已换（只存在这台设备的浏览器里）');
+            }
+          } catch (err2) { toast('背景处理失败：' + (err2 && err2.message)); }
+        };
+        img.onerror = function () { toast('这张图读不了，换一张试试'); };
+        img.src = String(fr.result);
+      };
+      fr.onerror = function () { toast('读取图片失败'); };
+      fr.readAsDataURL(f);
+    } catch (err3) { toast('背景处理失败，换一张图片试试'); }
+  }
+
+
+  function applyBgFromInput() {
+    var v = els['sj-set-bg-url'] ? String(els['sj-set-bg-url'].value || '').trim() : '';
+    if (!v) return setBg('', '已恢复默认背景');
+    setBg(v, '背景已替换');
   }
 
   function savePassword() {
@@ -4357,6 +4476,30 @@
     fileInput.multiple = true;                 // 一次可以选多个文档，全部导入
     fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
+    // 恢复备份专用的选择器：只收 .json，和上面那个「导入 Markdown」互不影响
+    var jsonInput = document.createElement('input');
+    jsonInput.type = 'file';
+    jsonInput.accept = '.json,application/json';
+    jsonInput.multiple = true;                 // 一次可以选多个备份文件
+    jsonInput.style.display = 'none';
+    document.body.appendChild(jsonInput);
+    jsonInput.addEventListener('change', function (e) {
+      var picked = Array.prototype.slice.call(e.target.files || []).filter(function (f) {
+        return /\.json$/i.test(f.name);
+      });
+      if (!picked.length) toast('只支持 .json 备份文件');
+      else importFiles(picked);
+      e.target.value = '';
+    });
+
+    // 背景图上传：单独一个选择器，跟上面两个互不干扰
+    var bgInput = document.createElement('input');
+    bgInput.type = 'file';
+    bgInput.accept = 'image/*';
+    bgInput.style.display = 'none';
+    document.body.appendChild(bgInput);
+    bgInput.addEventListener('change', onBgFile);
+
     $('#sj-import-btn').addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function (e) {
       if (e.target.files && e.target.files.length) importFiles(e.target.files);
@@ -4414,11 +4557,18 @@
       var b = e.target.closest('button[data-theme]');
       if (b) applyTheme(b.getAttribute('data-theme'));
     });
+    if (els['sj-set-bg-apply']) els['sj-set-bg-apply'].addEventListener('click', applyBgFromInput);
+    if (els['sj-set-bg-url']) els['sj-set-bg-url'].addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyBgFromInput(); }
+    });
+    if (els['sj-set-bg-upload']) els['sj-set-bg-upload'].addEventListener('click', function () { bgInput.click(); });
+    if (els['sj-set-bg-clear']) els['sj-set-bg-clear'].addEventListener('click', function () { setBg('', '已恢复默认背景'); });
+    paintBg();          // 上次用过的背景，打开就还在
     els['sj-set-export'].addEventListener('click', exportAllJSON);
     if (els['sj-set-import']) els['sj-set-import'].addEventListener('click', function () {
       // 从「概览」直接恢复备份：先收起设置，选完文件就能在列表里看到导入的笔记
       els['sj-set-modal'].classList.remove('sj-open');
-      fileInput.click();
+      jsonInput.click();
     });
     els['sj-setup-submit'].addEventListener('click', submitSetup);
     ['sj-setup-pass', 'sj-setup-pass2'].forEach(function (id) {

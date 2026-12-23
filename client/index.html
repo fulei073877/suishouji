@@ -33,7 +33,7 @@
   // 用 /（服务端）打开时走同源接口；直接双击本文件（file://）时连本机 8099
   var SJ_FILE_MODE = location.protocol === 'file:';
   window.SunNoteConfig = {
-    apiBase: SJ_FILE_MODE ? 'http://127.0.0.1:8099/api' : '/api',
+    apiBase: SJ_FILE_MODE ? 'http://127.0.0.1:8099/api' : (location.origin + '/api'),
     title: '拾光随手记',
     blog: 'https://blog.073877.xyz/',
     standalone: true
