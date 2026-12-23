@@ -58,8 +58,10 @@
     }
   })();
 
-  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', order: 'sj_note_order',
-    fold: 'sj_note_folders', folders: 'sj_note_folder_list', theme: 'sj_note_theme' };
+  // draft = 没登录时自己写在本机的笔记（只属于这台浏览器，登录后不上传、也不混进服务器列表）
+  // cache = 登录后服务器列表在本机的副本（断网兜底用，退出登录时不显示、也不回写 draft）
+  var LS = { token: 'sj_note_token', user: 'sj_note_user', draft: 'sj_note_draft', cache: 'sj_note_cache',
+    order: 'sj_note_order', fold: 'sj_note_folders', folders: 'sj_note_folder_list', theme: 'sj_note_theme' };
   var dragState = { id: null, fid: null, folderTarget: null, noteTarget: null, justDragged: false };
   var state = {
     notes: [],
@@ -90,6 +92,11 @@
   // 先把上次的文件夹列表铺出来，弱网/首屏也不会空白；随后再从服务器刷新
   state.folders = state.token ? readFolderCache() : [];
   var saveTimer = null;
+
+  // 老版本「本机笔记」和「服务器列表副本」共用 sj_note_draft，
+  // 只要登录过一次，没登录时写的东西就被服务器那份盖掉了（退出后看到的也是服务器那份）。
+  // 这里做一次性搬家：旧键里的服务器条目挪进缓存键，本地稿留在原键，原件另存一份备份键。
+  migrateStore();
 
   /* ================= 小工具 ================= */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -348,7 +355,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-empty{padding:26px 14px;text-align:center;color:var(--sj-text-3);font-size:12px;line-height:1.9;}',
 
     '.sj-main{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0;}',
-    '.sj-back{display:none;}',
+    '.sj-back{display:inline-flex;}',
     '.sj-title-row{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;flex:0 0 auto;}',
     '#sj-note-title{flex:1;border:0;outline:0;background:none;color:var(--sj-text);font-size:17px;font-weight:600;font-family:inherit;}',
     '#sj-note-title::placeholder{color:var(--sj-text-3);font-weight:500;}',
@@ -987,7 +994,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       '            <button type="button" class="sj-wel-btn" id="sj-wel-folder">' + icon('folder', 15) + '新建文件夹</button>',
       '          </div>',
       '          <div class="sj-wel-local" id="sj-wel-local" hidden>',
-      '            <b>本地保存</b>笔记只存在这台设备的浏览器里，清理浏览器数据或更换电脑都会丢失；登录后会自动存到服务器。',
+      '            <b>本地保存</b>笔记只存在这台设备的浏览器里，清理浏览器数据或更换电脑都会丢失；登录后看的是服务器上那批，这里的不上传。',
       '          </div>',
       '          <div class="sj-wel-recent" id="sj-wel-recent" hidden>',
       '            <div class="sj-wel-title">最近编辑</div>',
@@ -1839,7 +1846,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     var loose = sortGroup(notes.filter(function (n) { return !n.folderId || !folderName(n.folderId); }), order);
     if (!state.folders.length && !loose.length) {
       els['sj-list'].innerHTML = '<div class="sj-empty">' +
-        (state.token ? '还没有笔记，点上面「新建笔记」' : '登录后即可把笔记存到服务器<br>也可以先在本地写，登录后自动上传')
+        (state.token ? '还没有笔记，点上面「新建笔记」' : '还没有本机笔记<br>这里写的只留在本机，登录后看的是服务器上那批')
         + '</div>';
       return;
     }
@@ -1876,7 +1883,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       '<div class="sj-loose-body">' + loose.map(itemHtml).join('') + '</div></div>';
 
     if (!state.notes.length) {
-      html = '<div class="sj-empty">' + (state.token ? '还没有笔记，点上面「新建笔记」' : '登录后即可把笔记存到服务器') + '</div>' + html;
+      html = '<div class="sj-empty">' + (state.token ? '还没有笔记，点上面「新建笔记」' : '这里写的只留在本机，不会上传服务器') + '</div>' + html;
     }
     els['sj-list'].innerHTML = html;
   }
@@ -3059,27 +3066,28 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     // 画完没人再重绘，看起来就是「打开不显示文件夹，点一下别的笔记才出来」
     var req = loadFolders().then(function () { return api('/notes'); }).then(function (data) {
       var serverNotes = data.notes || [];
-      var localNotes = readLocalNotes();
-      // 服务器空了、但本机还留着上次同步的副本 → 问一下要不要恢复（防止更新/重启后笔记像“消失”）
+      // 服务器空了：只拿「上次同步的副本」问要不要恢复（更新/重启后像「笔记消失」时用）。
+      // 本机草稿不参与，登录状态永远不碰它、也不上传它。
+      var cached = readCache().filter(function (n) { return n && (n.content || n.title); });
       var ask = Promise.resolve(false);
-      if (!serverNotes.length && localNotes.length) {
+      if (!serverNotes.length && cached.length) {
         ask = sjConfirm({
           title: '服务器上现在没有笔记',
-          message: '本机还留着上次同步的 ' + localNotes.length + ' 条，要恢复到服务器吗？',
+          message: '本机还留着上次同步的 ' + cached.length + ' 条，要恢复到服务器吗？（本机草稿不受影响）',
           okText: '恢复到服务器',
           cancelText: '不用'
         });
       }
       return ask.then(function (ok) {
         if (ok) {
-          return restoreLocalToServer(localNotes).then(function (n) {
+          return restoreLocalToServer(cached).then(function (n) {
             toast('已恢复 ' + n + ' 条笔记');
             state.notesReq = null;        // 让下面这次重新去拉，别复用自己的在途请求
             return loadNotes();
           });
         }
         state.notes = serverNotes;
-        writeLocalNotes(state.notes);
+        writeCache(state.notes);          // 只写缓存，绝不动本机草稿
         renderList();
         var alive = state.notes.some(function (n) { return n.id === state.currentId; });
         if (!alive) {
@@ -3090,10 +3098,15 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
         }
       });
     }).catch(function (err) {
-      state.notes = readLocalNotes();
+      // 连不上服务器：只能给上次同步的副本，绝不把本机草稿当成登录态数据露出来
+      state.notes = readCache();
+      if (state.currentId && !state.notes.some(function (n) { return n.id === state.currentId; })) {
+        state.currentId = null;
+        paintEditor();
+      }
       renderList();
       if (err.message !== '连不上服务器') toast(err.message);
-      else toast('连不上服务器，已切到本地暂存');
+      else toast(state.notes.length ? '连不上服务器，先看上次同步的副本' : '连不上服务器，登录状态先空着');
     });
     state.notesReq = req;
     var clear = function () { if (state.notesReq === req) state.notesReq = null; };
@@ -3120,6 +3133,29 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
   function writeLocalNotes(list) {
     try { LSX.setItem(LS.draft, JSON.stringify(list)); } catch (e) {}
   }
+  function readCache() {
+    try {
+      var raw = LSX.getItem(LS.cache);
+      if (raw == null) return [];
+      var list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function writeCache(list) {
+    try { LSX.setItem(LS.cache, JSON.stringify(list || [])); } catch (e) {}
+  }
+  function migrateStore() {
+    try {
+      var BAK = 'sj_note_draft_bak_20261223';
+      var old = readLocalNotes();
+      if (!old.length) return;
+      var foreign = old.filter(function (n) { return String((n && n.id) || '').indexOf('local_') !== 0; });
+      if (!foreign.length) return;                 // 全是本机稿，说明没被污染，不动
+      if (LSX.getItem(BAK) == null) LSX.setItem(BAK, JSON.stringify(old));   // 原件留底，随时能翻
+      if (!readCache().length) writeCache(old);    // 服务器那份副本转正成缓存
+      writeLocalNotes(old.filter(function (n) { return String((n && n.id) || '').indexOf('local_') === 0; }));
+    } catch (e) {}
+  }
 
   function isMobile() { return window.innerWidth <= 760; }
 
@@ -3138,6 +3174,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       if (state.token && !state.foldersReady) loadFolders().then(renderList);
     }
     // 桌面「收起列表」的偏好在手机上不生效，否则列表页会没有列表
+    var backBtn = document.getElementById('sj-back-btn');
+    if (backBtn) backBtn.title = mob ? '返回笔记列表' : '回到欢迎页';
     var panel = els['sj-note-panel'];
     if (panel) {
       panel.classList.toggle('sj-mv', mob);
@@ -3162,6 +3200,21 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       setSide(false);
       if (!opts.keepView) setView('detail');
     }
+  }
+
+  // 关掉当前这篇，回到欢迎页；有没保存的改动先存一下，别因为关了而丢内容
+  function goWelcome() {
+    if (!currentNote()) return;
+    clearTimeout(saveTimer);
+    var p = state.dirty ? save() : Promise.resolve();
+    p.then(function () {
+      state.currentId = null;
+      state.landing = true;
+      state.dirty = false;
+      paintEditor();
+      renderList();
+      if (isMobile()) setView('list');
+    });
   }
 
   function newNote(fid) {
@@ -3198,7 +3251,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       state.dirty = false;
       updateStatus('已保存在本机浏览器');
       renderList();
-      if (opts.manual) toast('已存到本机浏览器（登录后会自动上传到服务器）');
+      if (opts.manual) toast('已存到本机浏览器（只在本机，不会上传服务器）');
       if (opts.toPreview || opts.manual) setMode('preview');
       return Promise.resolve();
     }
@@ -3219,14 +3272,14 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       state.currentId = saved.id;
       state.dirty = false;
       state.saving = false;
-      writeLocalNotes(state.notes);
+      writeCache(state.notes);          // 登录态只更新缓存，本机草稿保持原样
       updateStatus('已保存 · ' + fmtTime(saved.updatedAt));
       renderList();
       if (opts.manual) toast('已保存');
       if (opts.toPreview || opts.manual) setMode('preview');
     }).catch(function (err) {
       state.saving = false;
-      writeLocalNotes(state.notes);
+      writeCache(state.notes);
       updateStatus('保存失败，已本地暂存', true);
       if (opts.manual) toast(err.message || '保存失败');
     });
@@ -3254,7 +3307,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     if (!id) return;
     var finish = function () {
       state.notes = state.notes.filter(function (x) { return x.id !== id; });
-      writeLocalNotes(state.notes);
+      if (state.token) writeCache(state.notes); else writeLocalNotes(state.notes);
       state.currentId = state.notes[0] ? state.notes[0].id : null;
       paintEditor();
       renderList();
@@ -3377,7 +3430,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       step(0);
       return;
     }
-    toast(msg + (state.token ? '' : '，登录后自动上传'));
+    toast(msg + (state.token ? '' : '，只留在这台电脑的浏览器里'));
     }
   }
 
@@ -3548,24 +3601,16 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       .then(function () { btn.disabled = false; btn.textContent = '进入'; });
   }
 
-  // 登录后：先把本地草稿推到服务器，再拉服务器列表
+  // 登录后：只拉服务器列表。本机草稿不上传、也不掺进登录后的列表里 ——
+  // 两套笔记各自独立：登录看服务器，退出看本机，谁也别动谁。
   function afterLogin() {
     state.foldInit = false;      // 登录进来重新按「全部收起」初始化一次
     state.landing = true;        // 登录进来先不打开任何笔记
-    var locals = readLocalNotes().filter(function (n) {
-      return String(n.id).indexOf('local_') === 0 && (n.content || n.title);
-    });
+    var locals = readLocalNotes().filter(function (n) { return n && (n.content || n.title); }).length;
     updateStatus('正在同步…');
-    return Promise.all(locals.map(function (n) {
-      var body = { title: n.title || '未命名笔记', content: n.content };
-      if (n.folderId) body.folderId = n.folderId;
-      return api('/notes', { method: 'POST', body: body })
-        .catch(function () { return null; });
-    })).then(function () {
-      return loadNotes();
-    }).then(function () {
-      if (locals.length) toast('本地草稿已上传 ' + locals.length + ' 条');
-    }).catch(function () { return loadNotes(); });
+    return loadNotes().then(function () {
+      if (locals) toast('未登录时写的 ' + locals + ' 条留在本机，退出登录就能看到');
+    }).catch(function () {});
   }
 
   /* ================= 首次初始化 / 后台设置 ================= */
@@ -3699,31 +3744,30 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     // 入口页托管模式（手机 App / 入口页）：退出就是回登录页，不在笔记界面停留
     var backToEntry = typeof CFG.onLogout === 'function';
     setLoggedOut(false);
+    // 退出登录 = 回到「没登录时自己写在本机的那些」，服务器那批留在服务器上，
+    // 不再像以前那样搬成本地笔记（那样会把本机自己的稿子盖掉，看起来像丢数据）
+    state.notes = readLocalNotes();
+    state.folders = [];
+    state.foldersReady = false;
+    state.foldInit = false;
+    state.query = '';
+    state.dirty = false;
+    state.landing = true;                 // 退出后停在欢迎页，不替用户打开某一篇
+    state.currentId = null;
     if (backToEntry) {
-      writeLocalNotes([]);
       state.notes = [];
       state.currentId = null;
-      state.folders = [];
       renderList();
       paintEditor();
       try { CFG.onLogout(); } catch (e) {}
       return;
     }
-    // 退出登录不清数据：把服务器笔记转成本地笔记，之后只存在本机浏览器
-    state.notes = (state.notes || []).map(function (n) {
-      return {
-        id: String(n.id).indexOf('local_') === 0 ? n.id : 'local_' + n.id,
-        title: n.title, content: n.content,
-        createdAt: n.createdAt, updatedAt: n.updatedAt, local: true
-      };
-    });
-    writeLocalNotes(state.notes);
-    if (!state.notes.length) state.currentId = null;
-    else if (!currentNote()) state.currentId = state.notes[0].id;
     paintEditor();
     renderList();
     updateStatus('本地保存模式');
-    toast('已退出登录，现在的内容只存在这台电脑的浏览器里');
+    toast(state.notes.length
+      ? '已退出登录，现在只看得到本机写的 ' + state.notes.length + ' 条'
+      : '已退出登录，服务器上的笔记还在服务器里，重新登录就能看到');
   }
 
   /* ================= 主题（跟随系统 / 浅色 / 深色） ================= */
@@ -4911,8 +4955,12 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     });
 
     $('#sj-back-btn').addEventListener('click', function () {
-      if (state.dirty) save();
-      setView('list');
+      if (isMobile()) {                 // 手机：详情页 → 笔记列表
+        if (state.dirty) save();
+        setView('list');
+        return;
+      }
+      goWelcome();                      // 桌面：关掉这篇，回欢迎页（没保存的先存上）
     });
 
     window.addEventListener('resize', function () { setView(state.view); growTa(); });
@@ -4962,7 +5010,13 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       }
       if (e.key === 'Escape') {
         if ($('.sj-modal.sj-open')) { $('.sj-modal.sj-open').classList.remove('sj-open'); return; }
-        if (CFG.standalone) return;   // 独立版整页就是程序，Esc 不关面板
+        if (CFG.standalone) {
+          // 整页版：焦点不在输入框时，Esc 关掉当前这篇回欢迎页（面板本身不关）
+          var ae = document.activeElement;
+          var typing = ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable);
+          if (!typing && currentNote()) goWelcome();
+          return;
+        }
         closePanel();
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
