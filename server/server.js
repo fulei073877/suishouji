@@ -393,6 +393,60 @@ function persistNotesLegacy() {
 
 // 管理员：显式 role=admin；老实例里最早的账号自动视为管理员
 /* 单用户模式下的账号名：老实例里有多个账号时取第一个，其余笔记在启动时并过来 */
+/* 升级整理：把当前版本不再使用的老结构文件挪进 legacy/<日期>/，不硬删，随时能挪回来 */
+const LEGACY_ENTRIES = [
+  { name: 'notes.json', desc: '第二代：全部笔记塞一个文件' },
+  { name: 'notes.json.bak', desc: '第二代快照备份' },
+  { name: 'folders.json', desc: '老文件夹快照' },
+  { name: 'notes', desc: '第一代：一条笔记一个 json' },
+  { name: 'notes-trash', desc: '第一代回收站' }
+];
+
+function archiveLegacyFiles() {
+  if (process.env.KEEP_LEGACY_FILES === '1') return;   // 想原样留着看，就设这个环境变量
+  const acc = readAccounts();
+  if (!acc) return;                                   // 还没有账号文件，老结构就是唯一数据源，别动
+
+  // 账号文件是空的、老文件却有内容时不动，避免把唯一副本藏起来
+  let legacyCount = 0;
+  try {
+    const raw = readJSON(notesFile, null);
+    legacyCount = raw && Array.isArray(raw.notes) ? raw.notes.length : 0;
+  } catch (e) { void e; }
+  if (legacyCount && !acc.notes.length) {
+    logLine('WARN', 'notes.json 里还有 ' + legacyCount + ' 条笔记，但账号文件是空的，先不归档，请人工核对');
+    console.warn('[随手记] notes.json 里还有 ' + legacyCount + ' 条笔记但账号文件是空的，先不归档，请人工核对');
+    return;
+  }
+
+  const here = LEGACY_ENTRIES.filter((e) => fs.existsSync(path.join(dataDir, e.name)));
+  if (!here.length) return;
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const dest = path.join(dataDir, 'legacy', stamp);
+  try { fs.mkdirSync(dest, { recursive: true }); } catch (e) {
+    logLine('WARN', '建不了 legacy 目录：' + e.message);
+    return;
+  }
+
+  const moved = [];
+  here.forEach((e) => {
+    const from = path.join(dataDir, e.name);
+    let to = path.join(dest, e.name);
+    if (fs.existsSync(to)) to = path.join(dest, e.name.replace(/\./g, '_') + '-' + Date.now());
+    try {
+      fs.renameSync(from, to);
+      moved.push(e.name);
+    } catch (err) {
+      logLine('WARN', '归档 ' + e.name + ' 失败：' + err.message);
+    }
+  });
+  if (moved.length) {
+    logLine('INFO', '升级整理：' + moved.join('、') + ' 已归档到 legacy/' + stamp + '/，需要的话直接挪回数据目录');
+    console.log('[随手记] 老结构文件已归档到 legacy/' + stamp + '：' + moved.join('、') + '（设 KEEP_LEGACY_FILES=1 可保留原位）');
+  }
+}
+
 function primaryUser() {
   if (SINGLE_USER && users[SINGLE_USER]) return SINGLE_USER;
   const names = Object.keys(users);
@@ -461,6 +515,7 @@ function bgUrlOf(v) {
 }
 
 loadAll();
+archiveLegacyFiles();
 console.log(`[start] 数据目录：${dataDir}`);
 if (!isInitialized()) {
   console.log('[start] 还没初始化，打开页面按引导设置密码即可');

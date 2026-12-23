@@ -55,6 +55,8 @@ suishouji/
 
 数据目录由部署时定死（Docker 里是 `/data`，裸 Node 默认 `server/data`），页面上没有切换入口——想搬家就改 `DATA_DIR` 再把旧目录的文件复制过去。
 
+**当前版本只认这几个文件**：`users/<账号>.json`（笔记正文）、`users.json`（账号）、`config.json`（初始化档案）、`secret.key`（登录密钥）、`uploads/`（图片）、`logs/`（运行日志）。更早的两代结构 `notes.json`、`notes.json.bak`、`folders.json`、`notes/`、`notes-trash/` 已经不再读写了；启动时如果还看到它们，会自动挪进 `<数据目录>/legacy/<日期>/`，**不是删除**，想找回直接挪回数据目录即可。不想要这个自动整理就设 `KEEP_LEGACY_FILES=1`。
+
 ## 一、先在本机跑起来
 
 ```bash
@@ -410,7 +412,7 @@ server {
 | 密码 | 填当前密码 + 两次新密码，保存即生效（已登录的设备不用重新登录） |
 | 概览 | 当前数据目录（只读）、占用大小、图片张数、初始化时间、密码更新时间、账号数、笔记数、Node 版本、已运行时长，外加导出全部笔记 JSON |
 
-数据目录固定，前端不能改，避免在容器里误填路径导致数据写进临时层。真要搬家：改 `DATA_DIR` 环境变量，把旧目录的 `notes.json`、`users.json`、`config.json`、`secret.key` 和 `uploads/` 复制过去，重启即可。
+数据目录固定，前端不能改，避免在容器里误填路径导致数据写进临时层。真要搬家：改 `DATA_DIR` 环境变量，把旧目录的 `users/`、`users.json`、`config.json`、`secret.key` 和 `uploads/` 复制过去，重启即可。
 
 ## 五点半、把某一篇分享出去
 
