@@ -79,6 +79,7 @@
     displayName: '',
     avatar: '',          // 上传的头像地址（/api/uploads/xxx），空则用名字首字
     pendingAvatar: undefined,   // 弹窗里刚选好、还没点保存的头像：undefined 未改 / dataURL 待上传 / '' 待清除
+    pendingBg: undefined,       // 弹窗里刚选好、还没点保存的背景图：undefined 未改 / 地址或 dataURL 待设置 / '' 待清除
     query: '',
     online: true,
     opening: false,
@@ -215,8 +216,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '#sj-note-root.sj-standalone #sj-note-fab,',
     '#sj-note-root.sj-standalone #sj-note-mask{display:none !important;}',
     // 独立版整页：给面板底下铺一层主题底色 + 两团色光，玻璃才有东西可磨
-    '#sj-note-root.sj-standalone{background:linear-gradient(160deg,#f3f6ff,#fbfcff 42%,#edf2ff);}',
-    '.sj-dark#sj-note-root.sj-standalone{background:linear-gradient(160deg,#0b1020,#141a2c 46%,#0a0e1a);}',
+    '#sj-note-root.sj-standalone{min-height:100vh;background:linear-gradient(160deg,#f3f6ff,#fbfcff 42%,#edf2ff);}',
+    '.sj-dark#sj-note-root.sj-standalone{min-height:100vh;background:linear-gradient(160deg,#0b1020,#141a2c 46%,#0a0e1a);}',
     '#sj-note-root.sj-standalone::before{content:"";position:fixed;inset:-18%;z-index:0;pointer-events:none;',
     'background:radial-gradient(58% 48% at 12% 6%,rgba(124,156,255,.55),transparent 70%),',
     'radial-gradient(52% 44% at 88% 84%,rgba(157,124,255,.48),transparent 72%),',
@@ -668,6 +669,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-pf-acts .sj-btn{flex:1 1 0;min-width:0;justify-content:center;height:36px;font-size:12.5px;gap:6px;background:transparent;border-color:var(--sj-border-2);}',
     '.sj-pf-acts .sj-btn svg{width:14px;height:14px;flex:0 0 auto;}',
     '.sj-pf-save{height:42px;justify-content:center;font-size:14px;font-weight:600;border-radius:9px;}',
+    '.sj-bg-save{width:100%;margin-top:14px;}',
     '.sj-setbox .sj-btn.sj-primary{background:#2b6cf6;color:#fff;border-color:transparent;}',
     '.sj-setbox .sj-btn.sj-primary:hover{background:#1f5de0;filter:none;}',
     '.sj-dark .sj-setbox .sj-btn.sj-primary{background:#2f6bff;}',
@@ -1082,6 +1084,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       '        <button class="sj-btn" id="sj-set-bg-upload">上传本地图片</button>',
       '        <button class="sj-btn" id="sj-set-bg-clear">清除背景</button>',
       '      </div>',
+      '      <button class="sj-btn sj-primary sj-pf-save sj-bg-save" id="sj-set-bg-save">保存</button>',
       '    </section>',
       '    <section class="sj-tabpage" data-tab="pass">',
       '      <div class="sj-field"><label>当前密码</label><input id="sj-set-old" type="password" autocomplete="current-password"></div>',
@@ -1177,7 +1180,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       'sj-set-pass-save', 'sj-set-dir', 'sj-set-storage', 'sj-set-kv', 'sj-set-export', 'sj-set-import',
       'sj-set-name', 'sj-set-name-save',
       'sj-set-ava-pv', 'sj-set-ava-pick', 'sj-set-ava-clear', 'sj-set-ava-file', 'sj-theme-seg',
-      'sj-set-bg-url', 'sj-set-bg-apply', 'sj-set-bg-upload', 'sj-set-bg-clear',
+      'sj-set-bg-url', 'sj-set-bg-apply', 'sj-set-bg-upload', 'sj-set-bg-clear', 'sj-set-bg-save',
       'sj-share-btn', 'sj-share-modal', 'sj-share-url', 'sj-share-hint', 'sj-share-copy', 'sj-share-stop',
       'sj-setup-modal', 'sj-setup-pass', 'sj-setup-pass2', 'sj-setup-hint', 'sj-setup-submit',
       'sj-pop'
@@ -3816,6 +3819,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       els['sj-set-name'].value = s.displayName || '';
       state.avatar = s.avatar || '';
       state.pendingAvatar = undefined;   // 重新读服务端资料时丢掉未保存的预览
+      state.pendingBg = undefined;
+      paintBg();
       paintAvatarPreview();
       paintThemeSeg();
       els['sj-set-storage'].innerHTML = '<span class="sj-chip">笔记 ' + s.notes.total + ' 条</span>' +
@@ -4016,29 +4021,50 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
   }
 
   // 面板上的 .sj-has-bg 规则会拿 --sj-bg-img 铺图，再盖一层主题色纱
+  // 弹窗里改的还没保存时先按预览画，关了弹窗没保存就回到已存的那张
+  function bgShown() { return state.pendingBg !== undefined ? state.pendingBg : bgUrl; }
+
   function paintBg() {
     var panel = els['sj-note-panel'];
     if (!panel) return;
-    if (bgUrl) {
-      panel.style.setProperty('--sj-bg-img', 'url("' + bgUrl + '")');
+    var cur = bgShown();
+    if (cur) {
+      panel.style.setProperty('--sj-bg-img', 'url("' + cur + '")');
       panel.classList.add('sj-has-bg');
     } else {
       panel.style.removeProperty('--sj-bg-img');
       panel.classList.remove('sj-has-bg');
     }
     var inp = els['sj-set-bg-url'];
-    if (inp && document.activeElement !== inp) inp.value = bgUrl;
+    if (inp && document.activeElement !== inp) inp.value = state.pendingBg !== undefined ? state.pendingBg : bgUrl;
   }
 
+  // 只改预览，点「保存」才落盘
   function setBg(url, hint) {
-    bgUrl = String(url == null ? '' : url).trim();
+    var v = String(url == null ? '' : url).trim();
     // 只认 http(s)、协议相对地址和本地生成的数据图，别让 javascript: 之类的混进来
-    if (bgUrl && !/^(https?:)?\/\//i.test(bgUrl) && bgUrl.slice(0, 5) !== 'data:') {
+    if (v && !/^(https?:)?\/\//i.test(v) && v.slice(0, 5) !== 'data:') {
       return toast('地址要以 http:// 或 https:// 开头');
     }
-    try { if (bgUrl) LSX.setItem(BG_LS, bgUrl); else LSX.removeItem(BG_LS); } catch (err) { void err; }
+    state.pendingBg = v;
     paintBg();
-    if (hint) toast(hint);
+    toast((hint || '背景已换成这张') + '，点「保存」生效');
+  }
+
+  function saveBg() {
+    var v = state.pendingBg === undefined ? bgUrl : state.pendingBg;
+    bgUrl = v;
+    try { if (bgUrl) LSX.setItem(BG_LS, bgUrl); else LSX.removeItem(BG_LS); } catch (err) { void err; }
+    state.pendingBg = undefined;
+    paintBg();
+    toast(bgUrl ? '背景已保存' : '背景已清除');
+  }
+
+  // 关掉设置弹窗时丢掉没保存的背景预览
+  function discardPendingBg() {
+    if (state.pendingBg === undefined) return;
+    state.pendingBg = undefined;
+    paintBg();
   }
 
   function onBgFile(e) {
@@ -4737,6 +4763,13 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     });
     if (els['sj-set-bg-upload']) els['sj-set-bg-upload'].addEventListener('click', function () { bgInput.click(); });
     if (els['sj-set-bg-clear']) els['sj-set-bg-clear'].addEventListener('click', function () { setBg('', '已恢复默认背景'); });
+    if (els['sj-set-bg-save']) els['sj-set-bg-save'].addEventListener('click', saveBg);
+    // 弹窗一关，没点保存的背景预览就作废
+    if (els['sj-set-modal'] && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (!els['sj-set-modal'].classList.contains('sj-open')) discardPendingBg();
+      }).observe(els['sj-set-modal'], { attributes: true, attributeFilter: ['class'] });
+    }
     paintBg();          // 上次用过的背景，打开就还在
     els['sj-set-export'].addEventListener('click', exportAllJSON);
     if (els['sj-set-import']) els['sj-set-import'].addEventListener('click', function () {
