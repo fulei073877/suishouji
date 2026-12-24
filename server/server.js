@@ -507,13 +507,6 @@ function saveDataUrlImage(dataUrl) {
   return { file, size: buf.length };
 }
 
-// 面板背景存两种值：本机上传的只存文件名，外链存完整 http(s) 地址；对外统一给可访问地址
-function bgUrlOf(v) {
-  v = String(v || '');
-  if (!v) return '';
-  return /^https?:\/\//i.test(v) ? v : '/api/uploads/' + v;
-}
-
 loadAll();
 archiveLegacyFiles();
 console.log(`[start] 数据目录：${dataDir}`);
@@ -859,16 +852,6 @@ async function handleRequest(req, res) {
     return send(res, req, 200, { ok: true, username, token: signToken(username), dataDir, expiresIn: TOKEN_TTL });
   }
 
-  if (pathname === '/api/config') {
-    return send(res, req, 200, {
-      authRequired: true,
-      initialized: isInitialized(),
-      version: VERSION,
-      users: Object.keys(users).length,
-      maxNoteBytes: 512 * 1024,
-    });
-  }
-
   // 登录（默认只要密码；也兼容带 username 的多账号写法）
   if (pathname === '/api/login' && method === 'POST') {
     const ip = req.socket.remoteAddress || 'unknown';
@@ -914,10 +897,6 @@ async function handleRequest(req, res) {
     if (!auth) return send(res, req, 401, { error: '登录已过期，请重新登录' });
   }
 
-  if (pathname === '/api/me' && method === 'GET') {
-    return send(res, req, 200, { username: auth.u });
-  }
-
   /* ---- 后台设置 ---- */
 
   if (pathname === '/api/settings' && method === 'GET') {
@@ -931,7 +910,7 @@ async function handleRequest(req, res) {
       currentUser: auth.u,
       displayName: users[auth.u].displayName || '',
       avatar: users[auth.u].avatar ? '/api/uploads/' + users[auth.u].avatar : '',
-      bg: bgUrlOf(users[auth.u].bg),
+      bg: users[auth.u].bg || '',
       users: Object.keys(users),
       role: 'admin',
       isAdmin: true,
@@ -962,6 +941,31 @@ async function handleRequest(req, res) {
     } catch (e) {
       return send(res, req, e.status || 400, { error: e.message });
     }
+  }
+
+  // 自定义背景图：只存「用哪张图」这个选择，图片本身走 /api/uploads
+  // 存到账号上，换设备/手机上登录后还是同一张背景
+  if (pathname === '/api/settings/background' && method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
+    const me = users[auth.u] || {};
+    let bg = String(body.url == null ? '' : body.url).trim();
+    if (bg) {
+      if (bg.length > 2048) return send(res, req, 400, { error: '背景地址太长' });
+      const okLocal = /^\/api\/uploads\/[\w.-]+$/.test(bg);
+      const okRemote = /^https?:\/\/[^\s]+$/i.test(bg) || /^\/\/[^\s]+$/.test(bg);
+      if (!okLocal && !okRemote) return send(res, req, 400, { error: '背景地址要是服务器图片地址或以 http:// 开头' });
+    }
+    const oldFile = String(me.bg || '');
+    users[auth.u] = { ...me, bg };
+    writeJSON(usersFile, users);
+    // 换图或清空后，把上一张已经没人用的背景文件删掉，别让 uploads 越堆越大
+    if (oldFile && oldFile !== bg && /^\/api\/uploads\/[\w.-]+$/.test(oldFile)) {
+      const name = oldFile.split('/').pop();
+      const stillMine = String(me.avatar || '') === name;
+      if (!stillMine) { try { fs.unlinkSync(path.join(uploadsDir, name)); } catch (err) { void err; } }
+    }
+    return send(res, req, 200, { ok: true, bg });
   }
 
   // 称呼 + 头像
@@ -996,39 +1000,6 @@ async function handleRequest(req, res) {
     });
   }
 
-  // 面板背景：可上传图片（dataURL），也可存一个 http(s) 图片地址（含返回图片的接口地址）
-  if (pathname === '/api/settings/background' && method === 'POST') {
-    let body;
-    try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
-    const me = users[auth.u] || {};
-    const old = String(me.bg || '');
-    let bg = old;
-    if (typeof body.bg === 'string') {
-      const raw = body.bg.trim();
-      if (!raw) {
-        bg = '';
-      } else if (/^data:image\//i.test(raw)) {
-        try {
-          bg = saveDataUrlImage(raw).file;
-        } catch (e) {
-          return send(res, req, e.status || 400, { error: e.message });
-        }
-      } else if (/^https?:\/\/[^\s"'<>]+$/i.test(raw)) {
-        if (raw.length > 2000) return send(res, req, 400, { error: '地址太长了' });
-        bg = raw;
-      } else {
-        return send(res, req, 400, { error: '填 http(s) 开头的图片地址，或者直接上传一张图' });
-      }
-    }
-    // 换掉或清空时，删掉之前上传到本机的那张；外链不用管
-    if (old && old !== bg && !/^https?:\/\//i.test(old)) {
-      try { fs.unlinkSync(path.join(uploadsDir, old)); } catch (err) { void err; }
-    }
-    users[auth.u] = { ...me, bg };
-    writeJSON(usersFile, users);
-    return send(res, req, 200, { ok: true, bg: bgUrlOf(bg) });
-  }
-
   if (pathname === '/api/settings/password' && method === 'POST') {
     let body;
     try { body = await readBody(req); } catch (e) { return send(res, req, e.status || 400, { error: e.message }); }
@@ -1051,18 +1022,15 @@ async function handleRequest(req, res) {
 
   if (pathname === '/api/notes' && method === 'GET') {
     let dirty = 0;
-    const wantAll = false;                       // 单用户：列表就是自己的全部笔记
-    void wantAll;
     const notes = db.notes
       .filter((n) => {
-        if (wantAll) return true;                    // 管理员看全部，用来分配
         if (!visibleTo(n, auth.u)) return false;
         // 顺手认领没归属的老笔记，避免"看得见文件、看不见列表"
         if (n.owner !== auth.u) { n.owner = auth.u; dirty++; }
         return true;
       })
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((n) => Object.assign(publicNote(n), wantAll ? { owner: n.owner || '' } : {}));
+      .map((n) => publicNote(n));
     if (dirty) persistNotes();
     if (!notes.length && db.notes.length) {
       const owners = {};
@@ -1242,7 +1210,6 @@ async function handleRequest(req, res) {
 
     if (method === 'POST') {
       if (!note.shareId) note.shareId = 's' + crypto.randomBytes(9).toString('hex');
-      note.updatedAt = note.updatedAt;
       persistNotes();
       return send(res, req, 200, { ok: true, shareId: note.shareId, url: publicBase(req) + '/s/' + note.shareId });
     }

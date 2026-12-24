@@ -116,10 +116,6 @@
     if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + '月' + d.getDate() + '日';
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  function excerpt(s, n) {
-    var t = String(s || '').replace(/[#>*`\-\[\]()!]/g, ' ').replace(/\s+/g, ' ').trim();
-    return t.length > n ? t.slice(0, n) + '…' : t;
-  }
 
   var ICONS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -128,6 +124,7 @@
     text: '<path d="M5.5 6h13M12 6v12.6"/>',
     check: '<path d="M5 12.5 10 17.5 19 7"/>',
     back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    right: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>',
     upload: '<path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
@@ -282,6 +279,11 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-btn.sj-primary:hover{filter:brightness(1.08);}',
     '.sj-btn.sj-icon-only{width:32px;padding:0;justify-content:center;}',
     '.sj-btn[disabled]{opacity:.45;cursor:not-allowed;}',
+    /* 登录后小人换成绿色线条：一眼看出现在是在线状态 */
+    '#sj-login-btn.sj-authed{color:#1fa76a;}',
+    '#sj-login-btn.sj-authed:hover{color:#17915b;}',
+    '.sj-dark #sj-login-btn.sj-authed{color:#4ed394;}',
+    '.sj-dark #sj-login-btn.sj-authed:hover{color:#69e0a8;}',
 
     '.sj-body{display:flex;min-height:0;flex:1 1 auto;}',
     '.sj-side{width:252px;flex:0 0 252px;border-right:1px solid var(--sj-border);display:flex;flex-direction:column;min-height:0;position:relative;}',
@@ -289,8 +291,34 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-side-scrim{display:none;}',
     '#sj-note-panel.sj-noside .sj-side{display:none;}',
     '.sj-side-head{padding:12px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto;}',
-    '.sj-new-row{display:flex;gap:8px;align-items:stretch;}',
-    '.sj-new{flex:1 1 0;min-width:0;height:34px;justify-content:center;white-space:nowrap;}',
+    '.sj-side-top{display:flex;align-items:center;gap:8px;}',
+    '.sj-side-top .sj-search{flex:1 1 auto;min-width:0;}',
+    '.sj-side-top .sj-side-fold{flex:0 0 auto;}',
+    /* 侧栏收起后：左边缘透明的小箭头，浮在页面上（无底色、无边框） */
+    '.sj-side-unfold{display:none !important;}',
+    '#sj-note-panel.sj-noside .sj-side-unfold{display:inline-flex !important;',
+    'position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:70;margin:0;',
+    'width:22px;height:56px;padding:0;',
+    'border:0;border-radius:0;background:transparent;box-shadow:none;color:#4f6fe0;opacity:.30;',
+    'transition:width .16s ease,color .16s ease,background .16s ease,box-shadow .16s ease,opacity .16s ease;}',
+    '#sj-note-panel.sj-noside .sj-side-unfold:hover{width:28px;color:#2f49c8;background:transparent;opacity:1;',
+    'box-shadow:none;}',
+    '.sj-dark #sj-note-panel.sj-noside .sj-side-unfold{background:transparent;color:#9db4ff;box-shadow:none;}',
+    '.sj-dark #sj-note-panel.sj-noside .sj-side-unfold:hover{background:transparent;color:#d3ddff;box-shadow:none;}',
+    /* 顶栏新建：一个加号，点开选新建笔记 / 新建文件夹 */
+    '.sj-newmenu-wrap{position:relative;display:flex;}',
+    '.sj-newmenu-btn{background:linear-gradient(135deg,var(--sj-accent),var(--sj-accent-2)) !important;',
+    'border-color:transparent !important;color:#fff !important;box-shadow:0 2px 8px rgba(79,111,224,.30);}',
+    '.sj-newmenu-btn:hover{filter:brightness(1.07);}',
+    '.sj-newmenu-btn.sj-on{filter:brightness(.94);}',
+    '.sj-newmenu{position:absolute;top:calc(100% + 8px);right:0;min-width:160px;padding:5px;border-radius:11px;',
+    'background:var(--sj-bg-solid);border:1px solid var(--sj-border);box-shadow:0 14px 34px rgba(16,22,45,.20);',
+    'display:flex;flex-direction:column;gap:2px;z-index:10002;}',
+    '.sj-newmenu[hidden]{display:none;}',
+    '.sj-newmenu-item{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-radius:8px;',
+    'background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;cursor:pointer;text-align:left;white-space:nowrap;}',
+    '.sj-newmenu-item:hover{background:var(--sj-surface-2);}',
+    '.sj-newmenu-item svg{flex:0 0 auto;opacity:.85;}',
     '.sj-search{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;border-radius:9px;background:var(--sj-surface);',
     'border:1px solid var(--sj-border);color:var(--sj-text-3);}',
     '.sj-search input{flex:1;border:0;outline:0;background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;}',
@@ -372,26 +400,52 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-light .sj-seg button.sj-exit{color:#8a5c07;}',
 
     '.sj-edit-wrap{flex:1 1 auto;min-height:0;display:flex;padding:0 16px 10px;gap:0;}',
+    // 纸：只包正文（底色层 + 文字框）。不编辑时它不产生盒子，让位给预览
+    '.sj-paper{display:contents;}',
     /* 编辑态：写字的地方变成一张更白的纸，带淡边框和轻投影，跟预览区分 */
     // 编辑态：文字框跟着内容长高，由外层这块自己滚。
     // 手机上直接滑 textarea 内部经常被系统手势吃掉，看着就是「编辑区滑不动」
+    // 滚动条要落在纸右边那条留白里，所以滚的是外层，纸是里面单独一层
     '.sj-body.sj-editing .sj-edit-wrap{display:block;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;',
-    '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}',
-    '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:100%;overflow:hidden;',
-    'touch-action:pan-y;-webkit-user-select:text;}',
-    '.sj-body.sj-editing .sj-edit-wrap{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:12px;',
-    'padding:8px 14px 6px;box-shadow:0 2px 12px rgba(16,22,45,.07);margin-bottom:2px;}',
+    '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;position:relative;',
+    'padding:0 14px 10px 0;margin:0 12px 2px 0;scrollbar-width:thin;scrollbar-color:rgba(120,132,158,.38) transparent;}',
+    /* 侧栏收起时左侧补回留白，别贴窗口边 */
+    '#sj-note-panel.sj-noside .sj-body.sj-editing .sj-edit-wrap{padding-left:14px;margin-left:12px;}',
+    '.sj-body.sj-editing .sj-edit-wrap::-webkit-scrollbar{width:10px;}',
+    '.sj-body.sj-editing .sj-edit-wrap::-webkit-scrollbar-track{background:transparent;}',
+    '.sj-body.sj-editing .sj-edit-wrap::-webkit-scrollbar-thumb{background:rgba(120,132,158,.38);border-radius:5px;}',
+    '.sj-body.sj-editing .sj-edit-wrap::-webkit-scrollbar-thumb:hover{background:rgba(120,132,158,.6);}',
+    // 代码块底色层：垫在文字框下面，排版和文字框一模一样，只在代码块那几行铺色
+    '.sj-hl{position:absolute;z-index:0;pointer-events:none;overflow:hidden;color:transparent;',
+    'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:13.5px;line-height:1.75;',
+    'padding:6px 0;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;display:none;}',
+    // 行块默认直角，只有整块的第一行/最后一行收圆角：左右两侧是一条直线，不会一行一行断开
+    '.sj-hl>div{min-height:1.75em;border-radius:0;}',
+    '.sj-hl>div.sj-hl-top{border-top-left-radius:5px;border-top-right-radius:5px;}',
+    '.sj-hl>div.sj-hl-bot{border-bottom-left-radius:5px;border-bottom-right-radius:5px;}',
+    // 平时不铺底色；点到哪一块，那一块整块加深（不再加左侧竖条）
+    '.sj-hl>div.sj-hl-ons{background:rgba(108,140,255,.20);}',
+    '.sj-dark .sj-hl>div.sj-hl-ons{background:rgba(124,156,255,.26);}',
+    '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:1.75em;overflow:hidden;',
+    'touch-action:pan-y;-webkit-user-select:text;position:relative;z-index:1;}',
+    // 分块视图下原文字框只当数据源，别再占地方
+    '#sj-note-input[hidden]{display:none !important;}',
+    '.sj-body.sj-editing .sj-paper{display:block;position:relative;box-sizing:border-box;min-height:calc(100% - 10px);',
+    'background:#fff;border:1px solid rgba(124,156,255,.42);border-left-width:0;',
+    'border-radius:0 12px 12px 0;padding:8px 14px 6px;box-shadow:0 2px 12px rgba(16,22,45,.07);}',
+    /* 侧栏收起后纸两侧都有留白，四角恢复圆角、左边补回边框 */
+    '#sj-note-panel.sj-noside .sj-body.sj-editing .sj-paper{border-left-width:1px;border-radius:12px;}',
     '.sj-body.sj-editing #sj-note-title{background:#fff;border:1px solid rgba(124,156,255,.42);border-radius:9px;',
     'padding:4px 10px;box-shadow:0 1px 4px rgba(16,22,45,.05);}',
     '.sj-body.sj-editing .sj-foot{opacity:.72;}',
-    '.sj-dark.sj-body.sj-editing .sj-edit-wrap{background:rgba(255,255,255,.05);border-color:rgba(124,156,255,.34);',
+    '.sj-dark.sj-body.sj-editing .sj-paper{background:rgba(255,255,255,.05);border-color:rgba(124,156,255,.34);',
     'box-shadow:0 2px 10px rgba(0,0,0,.28);}',
     '.sj-dark.sj-body.sj-editing #sj-note-title{background:rgba(255,255,255,.06);border-color:rgba(124,156,255,.34);}',
     /* 没打开笔记时的引导卡 */
     '.sj-blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 10px;}',
     '.sj-blank[hidden]{display:none;}',
     /* 登录后的欢迎页：问候 + 快捷键 + 最近编辑 */
-    '.sj-wel{align-items:stretch;justify-content:flex-start;gap:0;text-align:left;padding:26px 22px 18px;max-width:560px;',
+    '.sj-wel{align-items:stretch;justify-content:flex-start;gap:0;text-align:left;padding:26px 22px 18px;max-width:1000px;',
     'margin:0 auto;width:100%;box-sizing:border-box;}',
     '.sj-wel-head{display:flex;align-items:center;gap:12px;}',
     /* 欢迎页头像位：未登录用品牌标；登录后用名字首字（原样式） */
@@ -526,6 +580,11 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     'outline:0;resize:vertical;}',
     '#sj-pop .sj-pop-form textarea:focus{border-color:var(--sj-accent);}',
     '#sj-pop .sj-pop-tip{font-size:11px;color:var(--sj-text-3);line-height:1.5;}',
+    /* 代码块弹窗：语言下拉 + 自动识别提示 */
+    '#sj-pop .sj-pop-lang{display:flex;align-items:center;gap:8px;}',
+    '#sj-pop .sj-pop-lang select{flex:1 1 auto;height:32px;box-sizing:border-box;padding:0 8px;border-radius:8px;',
+    'border:1px solid var(--sj-border);background:var(--sj-surface);color:var(--sj-text);font-size:12.5px;cursor:pointer;}',
+    '#sj-pop .sj-pop-lang select:focus{border-color:var(--sj-accent);outline:0;}',
     '#sj-pop .sj-pop-actions{display:flex;gap:8px;margin-top:2px;}',
     '#sj-pop .sj-pop-ok{flex:1;padding:8px 10px;border:0;border-radius:8px;background:var(--sj-accent);color:#fff;',
     'font-size:12.5px;font-family:inherit;cursor:pointer;}',
@@ -533,7 +592,9 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '#sj-note-input{flex:1;width:100%;resize:none;border:0;outline:0;background:none;color:var(--sj-text);field-sizing:content;',
     'font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:13.5px;line-height:1.75;padding:6px 0;}',
     '#sj-note-input::placeholder{color:var(--sj-text-3);font-family:inherit;}',
-    '#sj-note-preview{flex:1;overflow-y:auto;padding:6px 4px 30px;font-size:14px;line-height:1.8;',
+    // 阅读列：正文最宽 1000px 居中，宽屏下不再一行铺到屏幕两边
+    '#sj-note-preview{flex:1;overflow-y:auto;padding:6px 18px 30px;',
+    'padding-inline:max(18px,calc((100% - 1000px) / 2));font-size:14px;line-height:1.8;',
     '-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;}',
     '#sj-note-preview .sj-task{list-style:none;margin-left:-1.15em;}',
     '#sj-note-preview .sj-task input{margin-right:7px;vertical-align:middle;accent-color:var(--sj-accent);}',
@@ -562,17 +623,10 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     'background:var(--sj-surface,rgba(16,22,45,.045));color:var(--sj-text,#182033);padding:0 11px;font-size:14px;font-family:inherit;outline:none;margin:2px 0 0;}',
     '.sj-dlg-box input:focus{border-color:var(--sj-accent);}',
     '.sj-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}',
-    '.sj-folder-pick{display:flex;flex-direction:column;gap:6px;min-width:0;}',
-    'background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
-    'background:none;color:var(--sj-text);font-size:12.5px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.25;}',
-    '.sj-folder-pick{display:flex;flex-direction:column;gap:8px;min-width:0;}',
-    'padding:0 6px;background:var(--sj-surface-2);color:var(--sj-text);font-size:12.5px;font-family:inherit;outline:0;}',
     '.sj-folder[data-depth="1"]{margin-left:11px;}',
     '.sj-folder[data-depth="2"]{margin-left:22px;}',
     '.sj-folder[data-depth="3"]{margin-left:33px;}',
     '.sj-folder[data-depth="4"]{margin-left:40px;}',
-    'border:1px solid var(--sj-border);border-radius:8px;background:var(--sj-surface-2);color:var(--sj-text);',
-    'font-size:12px;font-family:inherit;cursor:pointer;text-align:left;}',
     '.sj-fp-box{width:min(92vw,320px) !important;max-width:320px;}',
     '.sj-fp-sel{position:relative;display:block;}',
     '.sj-fp-combo{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;height:38px;padding:0 11px;',
@@ -603,13 +657,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-fp-none{padding:14px 2px;text-align:center;font-size:12px;color:var(--sj-text-3);}',
     '.sj-dlg-box select{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--sj-border,rgba(16,22,45,.1));border-radius:10px;',
     'padding:0 8px;background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;outline:0;}',
-    '.sj-pick-list{display:flex;flex-direction:column;gap:4px;max-height:min(46vh,300px);overflow:auto;margin:2px 0 4px;}',
-    '.sj-pick-list button{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid transparent;border-radius:10px;',
-    'background:var(--sj-surface-2);color:var(--sj-text);font-size:13px;font-family:inherit;cursor:pointer;text-align:left;line-height:1.2;}',
-    '.sj-pick-list button:hover{border-color:var(--sj-border-2);}',
-    '.sj-pick-list button.sj-on{border-color:var(--sj-accent);background:rgba(124,156,255,.16);}',
-    '.sj-pick-list .sj-pick-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-    '.sj-pick-list .sj-pick-count{flex:0 0 auto;font-size:11px;color:var(--sj-text-3);}',
     '.sj-foot-folder{display:inline-flex;align-items:center;gap:5px;max-width:150px;padding:2px 9px;border:0;border-radius:999px;',
     'background:var(--sj-surface-2);color:var(--sj-text-2);font-size:11.5px;font-family:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;}',
     '.sj-foot-folder:hover{color:var(--sj-text);}',
@@ -693,9 +740,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-setup-hero{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;}',
     '.sj-setup-hero h4{margin:0 0 3px;font-size:16px;}',
     '.sj-setup-hero p{margin:0;font-size:12.5px;color:var(--sj-text-2);line-height:1.7;}',
-    '.sj-set-group{padding:14px 0;border-top:1px solid var(--sj-border);}',
-    '.sj-set-group:first-child{border-top:0;padding-top:2px;}',
-    '.sj-set-group-title{font-size:11.5px;font-weight:650;letter-spacing:.8px;color:var(--sj-text-3);margin-bottom:10px;}',
     '.sj-path{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--sj-surface);border:1px solid var(--sj-border);',
     'border-radius:9px;padding:8px 10px;word-break:break-all;color:var(--sj-text);}',
     '.sj-set-meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px;}',
@@ -709,19 +753,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     'border:1px solid rgba(255,176,32,.34);color:#e9b25c;font-size:12px;line-height:1.65;}',
     '.sj-light .sj-warnbar{color:#9a6812;}',
     '.sj-setbox .sj-warnbar{margin-bottom:8px;padding:6px 9px;font-size:11.5px;line-height:1.5;gap:6px;}',
-    '.sj-set-group .sj-btn{height:34px;}',
     '.sj-set-io{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}',
     '.sj-set-io .sj-btn{flex:1 1 150px;justify-content:center;height:34px;}',
-    '.sj-bg-row{display:flex;gap:10px;align-items:center;margin-bottom:8px;}',
-    '.sj-bg-pv{width:78px;height:50px;flex:0 0 auto;border-radius:10px;border:1px dashed var(--sj-border-2);',
-    'background:var(--sj-bg-solid) center/cover no-repeat;}',
-    '.sj-bg-pv.sj-has{border-style:solid;border-color:var(--sj-border);background-color:transparent;}',
-    '.sj-bg-acts{display:flex;flex-wrap:wrap;gap:8px;}',
-    '.sj-bg-url{display:flex;gap:8px;align-items:center;}',
-    '.sj-bg-url input{flex:1 1 auto;min-width:0;}',
-    '.sj-bg-url .sj-btn{flex:0 0 auto;}',
-    '.sj-btn.sj-armed{background:rgba(255,176,32,.16);border-color:rgba(255,176,32,.5);color:#f0b447;}',
-    '.sj-light .sj-btn.sj-armed{color:#9a6812;}',
     '@media (max-width:760px){.sj-kv{grid-template-columns:1fr;}.sj-modal-box.sj-wide{width:94vw;}}',
 
     '.sj-toast{position:fixed;z-index:10002;left:50%;bottom:40px;transform:translateX(-50%) translateY(10px);',
@@ -827,12 +860,11 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     /* 详情页：列表收起，品牌头让位给顶栏 */
     '.sj-body.sj-mv.sj-mv-detail .sj-side{display:none;}',
     '#sj-note-panel.sj-mv-detail .sj-head{display:none;}',
-    '#sj-toggle-side{display:none;}',
     '.sj-side-close{display:none !important;}',
     '.sj-side-head{padding:12px 12px 10px;gap:8px;}',
-    '.sj-new-row{gap:8px;}',
-    '.sj-new{font-size:13.5px;height:38px;gap:6px;}',
-    '.sj-new svg{width:16px;height:16px;}',
+    /* 手机上收起按钮移进侧栏头部，跟搜索框一排 */
+    '.sj-side-top .sj-side-fold{height:36px;width:36px;}',
+    '.sj-side-top .sj-search{height:36px;}',
     '.sj-folder-new{height:38px;padding:0 11px;font-size:12.5px;}',
     '.sj-folder-new svg{width:13px;height:13px;}',
     '.sj-search{height:36px;}',
@@ -855,11 +887,10 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '.sj-body.sj-mv .sj-toolbar::-webkit-scrollbar{display:none;}',
     '.sj-body.sj-mv .sj-tool{width:34px;height:34px;flex:0 0 auto;}',
     '.sj-body.sj-mv .sj-toolbar .sj-div{flex:0 0 1px;}',
-    '.sj-body.sj-mv .sj-edit-wrap{padding:0 12px 6px;}',
+    '.sj-body.sj-mv .sj-edit-wrap{padding:0 12px 6px;margin:0 3px 2px;}',
     '.sj-body.sj-mv #sj-note-input{font-size:14px;padding:8px 0 40px;}',
-    '.sj-body.sj-mv #sj-note-preview{font-size:15px;padding:4px 2px 40px;}',
+    '.sj-body.sj-mv #sj-note-preview{font-size:15px;padding:4px 13px 40px;}',
     '.sj-body.sj-mv .sj-foot{padding:7px 12px calc(7px + env(safe-area-inset-bottom));}',
-    '.sj-mobile-only{display:inline-flex !important;}',
     '.sj-blog-sm{height:20px;padding:0 8px;font-size:11px;flex:0 0 auto;max-width:none;}',
     '.sj-blog-sm .sj-blog-en{display:none;}',
     '.sj-blog-sm .sj-blog-cn{display:inline;}',
@@ -875,10 +906,9 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     '#sj-login-btn{padding:0;width:30px;justify-content:center;height:30px;flex:0 0 auto;}',
     '#sj-login-btn svg{width:13px;height:13px;}',
     '}',
-    '.sj-mobile-only{display:none !important;}',
     /* 正文永不横向溢出：长代码、长链接、宽表格都自动折行 */
     '#sj-note-preview{overflow-x:hidden;overflow-wrap:anywhere;word-break:break-word;max-width:100%;}',
-    '#sj-note-preview pre{overflow-x:hidden;white-space:pre-wrap;word-break:break-word;}',
+    '#sj-note-preview pre{overflow-x:hidden;overflow-y:hidden;white-space:pre-wrap;word-break:break-word;}',
     '#sj-note-preview pre code{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;}',
     '#sj-note-preview table{table-layout:auto;width:100%;}',
     '#sj-note-preview th,#sj-note-preview td{word-break:break-word;overflow-wrap:anywhere;white-space:normal;}',
@@ -890,12 +920,10 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     /* 后台「外观」：主题三选一 */
     '.sj-theme-seg{margin-left:0;margin-bottom:16px;}',
     /* 后台「称呼」：头像上传 */
-    '.sj-ava-row{display:flex;align-items:center;gap:12px;margin:2px 0 12px;}',
     '.sj-ava-pv{width:54px;height:54px;flex:0 0 auto;border-radius:16px;background:rgba(0,0,0,.04) center/cover no-repeat;',
     'border:1px dashed var(--sj-border-2);display:flex;align-items:center;justify-content:center;',
     'font-size:18px;font-weight:600;color:var(--sj-text-3);overflow:hidden;}',
     '.sj-ava-pv.sj-ava-pv-img{border-style:solid;border-color:var(--sj-border);background-color:transparent;}',
-    '.sj-ava-acts{display:flex;gap:8px;flex-wrap:wrap;}',
     /* 欢迎页：上传的头像铺满圆角方块 */
     '.sj-wel-ava.sj-wel-ava-img{background-size:cover;background-position:center;background-repeat:no-repeat;',
     'border:1px solid var(--sj-border);box-shadow:0 4px 12px rgba(20,26,60,.16);}',
@@ -922,7 +950,14 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       CFG.blog ? '        <a class="sj-blog sj-blog-sm" href="' + esc(CFG.blog) + '" target="_blank" rel="noopener noreferrer" title="博客">' + icon('globe', 12) + '<span class="sj-blog-en">Blog</span><span class="sj-blog-cn">博客</span></a>' : '',
       '      </div></div>',
       '    <div class="sj-spacer"></div>',
-      '    <button class="sj-btn sj-icon-only" id="sj-toggle-side" title="收起 / 展开笔记列表">' + icon('panel') + '</button>',
+      '    <button class="sj-btn sj-icon-only sj-side-unfold" id="sj-side-unfold" title="展开笔记列表">' + icon('right', 14) + '</button>',
+      '    <div class="sj-newmenu-wrap" id="sj-newmenu-wrap">',
+      '      <button class="sj-btn sj-icon-only sj-newmenu-btn" id="sj-newmenu-btn" title="新建笔记 / 文件夹">' + icon('plus', 18) + '</button>',
+      '      <div class="sj-newmenu" id="sj-newmenu" hidden>',
+      '        <button type="button" class="sj-newmenu-item" id="sj-new-btn">' + icon('plus', 15) + '<span>新建笔记</span></button>',
+      '        <button type="button" class="sj-newmenu-item" id="sj-folder-new">' + icon('folder', 15) + '<span>新建文件夹</span></button>',
+      '      </div>',
+      '    </div>',
       '    <button class="sj-btn sj-icon-only" id="sj-import-btn" title="导入 Markdown">' + icon('upload') + '</button>',
       '    <button class="sj-btn sj-icon-only" id="sj-export-btn" title="导出当前笔记（.md）">' + icon('download') + '</button>',
       '    <button class="sj-btn sj-icon-only" id="sj-login-btn" title="登录">' + icon('user', 16) + '</button>',
@@ -932,11 +967,10 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       '    <aside class="sj-side" id="sj-side">',
       '      <button class="sj-btn sj-icon-only sj-side-close" id="sj-side-close" title="关闭笔记列表（Esc）">' + icon('close') + '</button>',
       '      <div class="sj-side-head">',
-      '        <div class="sj-new-row">',
-      '          <button class="sj-btn sj-primary sj-new" id="sj-new-btn">' + icon('plus', 16) + '新建笔记</button>',
-      '          <button class="sj-btn sj-folder-new" id="sj-folder-new" title="新建文件夹，用来给笔记分类">' + icon('folder', 14) + '新建文件夹</button>',
+      '        <div class="sj-side-top">',
+      '          <button class="sj-btn sj-icon-only sj-side-fold" id="sj-toggle-side" title="收起笔记列表">' + icon('panel') + '</button>',
+      '          <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '        </div>',
-      '        <label class="sj-search">' + icon('search', 15) + '<input id="sj-search" type="search" placeholder="搜索笔记"></label>',
       '      </div>',
       '      <div class="sj-list" id="sj-list"></div>',
       '    </aside>',
@@ -1001,7 +1035,10 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       '            <div class="sj-wel-list" id="sj-wel-list"></div>',
       '          </div>',
       '        </div>',
-      '        <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
+      '        <div class="sj-paper">',
+      '          <div class="sj-hl" id="sj-hl" aria-hidden="true"></div>',
+      '          <textarea id="sj-note-input" placeholder="在这里写就行，工具栏上的按钮会帮你排版" spellcheck="false"></textarea>',
+      '        </div>',
       '        <div id="sj-note-preview" hidden></div>',
       '      </div>',
       '      <footer class="sj-foot">',
@@ -1823,6 +1860,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     // 没登录就没有文件夹（文件夹存在服务器上），按钮一起藏起来
     var folderNewBtn = $('#sj-folder-new');
     if (folderNewBtn) folderNewBtn.style.display = state.token ? '' : 'none';
+    var welFolderBtn = $('#sj-wel-folder');
+    if (welFolderBtn) welFolderBtn.style.display = state.token ? '' : 'none';
     paintFolderPill();
     // 一篇都没打开时：欢迎页必须真的露出来（未登录首次进来也是这条路径）
     if (!state.currentId && els['sj-blank']) paintEditor();     // 欢迎页统计也跟着列表更新
@@ -2060,7 +2099,15 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     els['sj-note-preview'].hidden = editing;
     // 编辑态给整页挂个标记：写字的区域抬成一张白纸，和预览一眼分得开
     if (els['sj-body']) els['sj-body'].classList.toggle('sj-editing', editing);
-    if (editing) requestAnimationFrame(growTa);
+    if (editing) {
+      // 进编辑态从头开始看，别接着上次别人的半截位置
+      var ti = els['sj-note-input'];
+      if (ti) ti.scrollTop = 0;
+      requestAnimationFrame(function () { growTaNow(); paintHl(); });
+      // 再兜两次：刚切进编辑态那一瞬间布局可能还没算好，晚一步补画
+      setTimeout(paintHl, 80);
+      setTimeout(function () { growTaNow(); paintHl(); }, 240);
+    }
     els['sj-toolbar'].style.display = editing ? '' : 'none';
     // 编辑与预览合并成一个按钮：预览态显示「编辑」，编辑态显示「完成」（电脑、手机一致）
     var btn = document.getElementById('sj-mode-btn');
@@ -2178,6 +2225,88 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     insertAtCursor(lead + '```web\n' + body + '\n```\n');
   }
 
+  /* ---------- 代码块：弹窗里粘代码，自动猜语言 ---------- */
+  var CODE_LANGS = [
+    ['', '纯文本'], ['css', 'CSS'], ['html', 'HTML'], ['js', 'JavaScript'],
+    ['json', 'JSON'], ['xml', 'XML'], ['sql', 'SQL'], ['bash', 'Shell'],
+    ['py', 'Python'], ['java', 'Java'], ['c', 'C / C++'], ['php', 'PHP'],
+    ['yaml', 'YAML'], ['ini', '配置（ini）'], ['bat', '批处理'], ['ps1', 'PowerShell']
+  ];
+
+  // 粘进来的东西像什么代码：认得出就自动把语言选好，认不出就留在「纯文本」
+  function guessLang(src) {
+    var s = String(src || '');
+    if (!s.trim()) return '';
+    var first = s.trim().charAt(0);
+    if (first === '{' || first === '[') {
+      try { JSON.parse(s); return 'json'; } catch (e) {}
+    }
+    if (/<style[\s>]/i.test(s) || /<!doctype|<(html|body|div|span|p|ul|li|table|section|a|img|h[1-6])\b/i.test(s)) return 'html';
+    if (/[.#@a-z][\w\-.#:\s,>+~()\[\]="']*\s*\{[^{}]*:[^{}]*\}/i.test(s) && !/<[a-z]/i.test(s)) return 'css';
+    if (/^\s*(select|insert\s+into|update|delete\s+from|create\s+table)\b/im.test(s)) return 'sql';
+    if (/\b(function|const|let|var|=>|document\.|console\.|window\.)\b/.test(s)) return 'js';
+    if (/^\s*(def\s+\w+|class\s+\w+|import\s+\w+|from\s+\w+\s+import)/m.test(s)) return 'py';
+    if (/^(#!|\$\s|sudo\s|npm\s|docker\s|git\s|cd\s|ls\s)/m.test(s)) return 'bash';
+    if (/^(<\?xml|<\w+[^>]*\/>)/i.test(s.trim())) return 'xml';
+    return '';
+  }
+
+  function openCodePop(anchor) {
+    var el = ta();
+    var sel = el && el.selectionStart !== el.selectionEnd ? el.value.slice(el.selectionStart, el.selectionEnd) : '';
+    var opts = CODE_LANGS.map(function (p) {
+      return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>';
+    }).join('');
+    openPop(
+      '<div class="sj-pop-form">' +
+      '<label>代码块（先选语言，再把代码粘进来）</label>' +
+      '<div class="sj-pop-lang"><select id="sj-code-lang">' + opts + '</select></div>' +
+      '<textarea id="sj-code-src" spellcheck="false" placeholder="' +
+      esc('在这里粘代码（Ctrl+V）\n例如：\n.card { padding: 12px; border-radius: 10px; }') +
+      '">' + esc(sel) + '</textarea>' +
+      '<div class="sj-pop-actions"><button type="button" class="sj-pop-ok" data-code-ok>插入代码块</button></div>' +
+      '</div>', anchor, 340);
+    setTimeout(function () {
+      var f = $('#sj-code-src');
+      if (!f) return;
+      var sel2 = $('#sj-code-lang');
+      var auto = true;                      // 用户自己动过下拉就不再自动改
+      if (sel2) sel2.addEventListener('change', function () { auto = false; });
+      var guess = function () {
+        if (!auto || !sel2) return;
+        var g = guessLang(f.value);
+        if (g) sel2.value = g;
+      };
+      f.addEventListener('input', guess);
+      guess();
+      f.focus();
+      f.setSelectionRange(f.value.length, f.value.length);
+    }, 30);
+  }
+
+  function doInsertCode() {
+    var langEl = $('#sj-code-lang');
+    var f = $('#sj-code-src');
+    var lang = langEl ? langEl.value : '';
+    var code = f ? f.value.replace(/\s+$/, '') : '';
+    closePop();
+    if (!code) return;
+    // 代码里本来就有 ``` 时，用更长的围栏包起来，别把块截断
+    var fence = /```/.test(code) ? '````' : '```';
+    var el = ta(), s0 = el.selectionStart;
+    var pre = el.value.slice(0, s0);
+    var lead = (!pre || /\n\n$/.test(pre)) ? '' : (/\n$/.test(pre) ? '\n' : '\n\n');
+    var blockStartLine = (pre.split('\n').length - 1) + (lead ? lead.split('\n').length - 1 : 0);
+    insertAtCursor(lead + fence + lang + '\n' + code + '\n' + fence + '\n');
+    // 插完把刚进来的那一块露出来，别让人还得自己往下找
+    requestAnimationFrame(function () {
+      var t2 = ta(), w = t2 && t2.parentElement;
+      if (!t2 || !w) return;
+      var lh = parseFloat(getComputedStyle(t2).lineHeight) || 24;
+      w.scrollTop = Math.max(0, blockStartLine * lh - 8);
+    });
+  }
+
   function ta() { return els['sj-note-input']; }
 
   // 编辑框跟着内容长高（配 CSS 里的 min-height:100%，短内容仍铺满整块）
@@ -2190,12 +2319,18 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
   function growTaNow() {
     var t = els['sj-note-input'];
     if (!t || t.hidden) return;
-    var w = t.parentElement;
+    // 滚动的是外面那张纸的容器；文字框现在包在纸里，得往上找一层
+    var w = (t.closest ? t.closest('.sj-edit-wrap') : t.parentElement);
     var keep = w ? w.scrollTop : 0;
     var atEnd = w ? (w.scrollHeight - w.clientHeight - w.scrollTop) < 48 : false;
     t.style.height = '0px';
     var h = Math.max(t.scrollHeight, 40);
     t.style.height = h + 'px';
+    // 文字框自己永远不内部滚动，滚的是外层这张纸。
+    // 量高度时塌到 0 会让浏览器把内部滚动位置挪走，还回来就可能停在半截，
+    // 表现就是「滚到最上面了，开头几行还是看不见」。
+    if (t.scrollTop) t.scrollTop = 0;
+    syncHlBox();
     if (!w) return;
     if (atEnd) w.scrollTop = w.scrollHeight;
     else if (Math.abs(w.scrollTop - keep) > 2) w.scrollTop = keep;
@@ -2213,9 +2348,77 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     });
   }
 
+  /* ---------- 编辑态：代码块整块底色 ---------- */
+  // 文字框没法只给「其中一段字」上底色，所以在它下面垫一层排版完全相同的内容，
+  // 只把代码块那几行铺上色；文字框自己的字照常显示，透明的一层只当底色用。
+  function fenceRanges(v) {
+    var lines = String(v || '').split('\n');
+    var ranges = [], open = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (/^\s*(```|~~~)/.test(lines[i])) {
+        if (open < 0) open = i;
+        else { ranges.push([open, i]); open = -1; }
+      }
+    }
+    return { lines: lines, ranges: ranges };
+  }
+
+  var hlSig = '';
+  function paintHl() {
+    var t = els['sj-note-input'], hl = document.getElementById('sj-hl');
+    if (!hl) return;
+    if (!t || t.hidden) { hl.innerHTML = ''; hl.style.display = 'none'; hlSig = ''; return; }
+    var r = fenceRanges(t.value);
+    if (!r.ranges.length) { hl.innerHTML = ''; hl.style.display = 'none'; hlSig = ''; return; }
+    // 行结构和代码块范围没变就不重画（打字时省掉重建上千行）
+    var sig = r.lines.length + '|' + JSON.stringify(r.ranges);
+    if (sig !== hlSig) {
+      var owner = new Array(r.lines.length);
+      r.ranges.forEach(function (rg, bi) { for (var k = rg[0]; k <= rg[1]; k++) owner[k] = bi; });
+      var html = '';
+      for (var i = 0; i < r.lines.length; i++) {
+        var cls = owner[i] == null ? 'sj-hl-l' : ('sj-hl-l sj-hl-code sj-hl-b' + owner[i]);
+        if (owner[i] != null) {
+          var rg = r.ranges[owner[i]];
+          if (i === rg[0]) cls += ' sj-hl-top';
+          if (i === rg[1]) cls += ' sj-hl-bot';
+        }
+        html += '<div class="' + cls + '">' + (esc(r.lines[i]) || '&#8203;') + '</div>';
+      }
+      hl.innerHTML = html;
+      hlSig = sig;
+    }
+    hl.style.display = 'block';
+    syncHlBox();
+  }
+
+  // 底色层跟着文字框的位置和高度走
+  function syncHlBox() {
+    var t = els['sj-note-input'], hl = document.getElementById('sj-hl');
+    if (!hl || !t || hl.style.display === 'none') return;
+    hl.style.top = t.offsetTop + 'px';
+    hl.style.left = t.offsetLeft + 'px';
+    hl.style.width = t.offsetWidth + 'px';
+    hl.style.height = Math.max(t.scrollHeight, t.offsetHeight) + 'px';
+  }
+
+  // 光标落到哪个代码块里，那一整块就亮起来
+  function markHlCaret() {
+    var t = els['sj-note-input'], hl = document.getElementById('sj-hl');
+    if (!hl || !t || t.hidden || hl.style.display === 'none') return;
+    var line = t.value.slice(0, t.selectionStart || 0).split('\n').length - 1;
+    var r = fenceRanges(t.value), owner = -1;
+    r.ranges.forEach(function (rg, bi) { if (line >= rg[0] && line <= rg[1]) owner = bi; });
+    var kids = hl.children;
+    for (var i = 0; i < kids.length; i++) {
+      kids[i].classList.toggle('sj-hl-ons', owner >= 0 && kids[i].classList.contains('sj-hl-b' + owner));
+    }
+  }
+
   function onInputChange() {
     els['sj-count'].textContent = ta().value.length + ' 字';
     growTa();
+    paintHl();
     scheduleSave();
   }
 
@@ -2733,10 +2936,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     insertAtCursor('\n| 一 | 二 | 三 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n');
   }
 
-  function insertTodo() {
-    prefixLine('- [ ] ');
-  }
-
   // 清除样式：把选中的 Markdown 记号去掉
   function clearFormat() {
     var el = ta(), s = el.selectionStart, e = el.selectionEnd;
@@ -3045,6 +3244,9 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
   /* ================= 数据操作 ================= */
   function setAuthedUI(on) {
     els['sj-login-btn'].classList.toggle('sj-authed', !!on);
+    // 文件夹存在服务器上：没登录就别摆「新建文件夹」，点了也建不了
+    var welFolder = document.getElementById('sj-wel-folder');
+    if (welFolder) welFolder.style.display = on ? '' : 'none';
   }
 
   function setLoggedOut(expired) {
@@ -3340,15 +3542,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     var name = title.replace(/[\\/:*?"<>|]/g, '_');
     download(name + '.md', body);
     toast('已导出「' + name + '」');
-  }
-
-  function exportAll() {
-    if (!state.notes.length) return toast('没有可导出的笔记');
-    var txt = state.notes.map(function (n) {
-      return '# ' + (n.title || '未命名笔记') + '\n\n<!-- ' + new Date(n.updatedAt).toLocaleString() + ' -->\n\n' + (n.content || '');
-    }).join('\n\n---\n\n');
-    download('随手记备份-' + new Date().toISOString().slice(0, 10) + '.md', txt);
-    toast('已导出全部 ' + state.notes.length + ' 条');
   }
 
   function normTitle(t) { return String(t == null ? '' : t).trim().toLowerCase(); }
@@ -3849,6 +4042,11 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       if (s.currentUser && !state.user) state.user = s.currentUser;   // 只有 token 时把账号名补回来
       setUserLabel(s.displayName || '');
       state.avatar = s.avatar || '';
+      // 背景以账号上那张为准；账号上还没有、本机有一张服务器图，就顺手补传上去
+      if (typeof s.bg === 'string') {
+        if (s.bg) adoptServerBg(s.bg);
+        else if (bgUrl && bgUrl.indexOf('data:') !== 0) postBg(bgUrl);
+      }
       if (!state.currentId) renderWelcome();     // 欢迎页的称呼和头像跟着资料走
     }).catch(function () {});
   }
@@ -3864,6 +4062,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       state.avatar = s.avatar || '';
       state.pendingAvatar = undefined;   // 重新读服务端资料时丢掉未保存的预览
       state.pendingBg = undefined;
+      if (typeof s.bg === 'string') adoptServerBg(s.bg);
       paintBg();
       paintAvatarPreview();
       paintThemeSeg();
@@ -3967,12 +4166,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     return arr[0];
   }
 
-  function setAvatar(url) {
-    state.avatar = url || '';
-    paintAvatarPreview();
-    renderWelcome();
-  }
-
   // 居中裁成 256×256 再压缩：几 MB 的原图也不至于把接口撑爆
   // 透明度判断很关键：贴纸类透明底图如果压成 JPEG，透明区域会变成黑色一块
   function squareAvatarDataUrl(img) {
@@ -3992,23 +4185,6 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     } catch (e) { keepAlpha = false; }   // 跨域图片读不了像素，退回 JPEG
     // PNG 保留透明通道；不透明的照片走 JPEG 更小
     return keepAlpha ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.9);
-  }
-
-  function sendAvatar(dataUrl) {
-    var btn = els['sj-set-ava-pick'];
-    var name = (els['sj-set-name'].value || '').trim();
-    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
-    return api('/settings/profile', { method: 'POST', body: { displayName: name, avatar: dataUrl } })
-      .then(function (d) {
-        state.displayName = d.displayName || '';
-        setUserLabel(state.displayName);
-        if (!state.currentId) renderWelcome();
-        setAvatar(d.avatar || '');
-        toast(d.avatar ? '头像已更新' : '已改用文字头像');
-        refreshSettings();
-      })
-      .catch(function (e) { toast(e.message || '设置失败'); })
-      .then(function () { if (btn) { btn.disabled = false; btn.textContent = '上传头像'; } });
   }
 
   function pickAvatar() {
@@ -4048,6 +4224,24 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
   var bgUrl = (function () {
     try { return String(LSX.getItem(BG_LS) || ''); } catch (e) { return ''; }
   })();
+
+  // 「用哪张背景」存在账号上：换电脑、手机登录后还是同一张
+  function adoptServerBg(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (s === String(bgUrl || '')) return;
+    bgUrl = s;
+    try { if (bgUrl) LSX.setItem(BG_LS, bgUrl); else LSX.removeItem(BG_LS); } catch (e) { void e; }
+    if (state.pendingBg === undefined) paintBg();
+  }
+
+  // 把当前的背景地址交给服务器；没登录、或者是没法上传的数据图就跳过
+  function postBg(url) {
+    var u = String(url == null ? '' : url).trim();
+    if (!state.token || !u || u.indexOf('data:') === 0) return Promise.resolve(false);
+    return api('/settings/background', { method: 'POST', body: { url: u } })
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  }
 
   // 最长边缩到 1920 再压成 JPEG：几 MB 的原图也不会把接口或浏览器存储撑爆
   function compressBg(img) {
@@ -4101,7 +4295,12 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     try { if (bgUrl) LSX.setItem(BG_LS, bgUrl); else LSX.removeItem(BG_LS); } catch (err) { void err; }
     state.pendingBg = undefined;
     paintBg();
-    toast(bgUrl ? '背景已保存' : '背景已清除');
+    if (!state.token) { toast(bgUrl ? '背景已保存（只在这台设备）' : '背景已清除'); return; }
+    if (bgUrl && bgUrl.indexOf('data:') === 0) { toast('背景已存本机，图片没传上服务器'); return; }
+    toast('正在保存到服务器…');
+    postBg(bgUrl).then(function (ok) {
+      toast(ok ? (bgUrl ? '背景已保存到服务器' : '背景已清除') : '服务器没存上，只存在这台设备');
+    });
   }
 
   // 关掉设置弹窗时丢掉没保存的背景预览
@@ -4188,7 +4387,7 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     italic: function () { wrapSelection('*', '*', '斜体'); },
     strike: function () { wrapSelection('~~', '~~', '删除线'); },
     code: function () { wrapSelection('`', '`', '代码'); },
-    codeblock: function () { wrapSelection('\n```\n', '\n```\n', '代码'); },
+    codeblock: function () { openCodePop($('#sj-toolbar [data-act="codeblock"]')); },
     web: function () { openWebPop($('#sj-toolbar [data-act="web"]')); },
     h1: function () { prefixLine('# '); },
     h2: function () { prefixLine('## '); },
@@ -4284,6 +4483,50 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       });
     }
     $('#sj-new-btn').addEventListener('click', startNewNote);
+    // 顶栏只留一个加号：点开再选「新建笔记 / 新建文件夹」
+    var newMenu = document.getElementById('sj-newmenu');
+    var newMenuBtn = document.getElementById('sj-newmenu-btn');
+    var menuOpenedAt = 0;
+    var closeNewMenu = function () {
+      if (newMenu) newMenu.hidden = true;
+      if (newMenuBtn) newMenuBtn.classList.remove('sj-on');
+    };
+    if (newMenuBtn && newMenu) {
+      // 只负责打开：连点两下也还是打开，不会一闪就没了
+      newMenuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        newMenu.hidden = false;
+        newMenuBtn.classList.add('sj-on');
+        menuOpenedAt = Date.now();
+      });
+      // 捕获阶段先拦一道：刚点开菜单那一下的余震不算数，
+      // 免得手指还没离开就把「新建笔记」直接点了
+      newMenu.addEventListener('click', function (e) {
+        var item = e.target.closest('.sj-newmenu-item');
+        if (!item) return;
+        if (Date.now() - menuOpenedAt < 320) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        closeNewMenu();
+      }, true);
+      document.addEventListener('click', function (e) {
+        if (newMenu.hidden) return;
+        if (e.target.closest && e.target.closest('#sj-newmenu-wrap')) return;
+        closeNewMenu();
+      });
+    }
+    // 侧栏收起来以后，顶栏这边留一个「展开列表」，别把人关在外面
+    var unfoldBtn = document.getElementById('sj-side-unfold');
+    if (unfoldBtn) unfoldBtn.addEventListener('click', function () {
+      els['sj-note-panel'].classList.remove('sj-noside');
+      try { LSX.setItem(SIDE_LS, '0'); } catch (e) {}
+      if (els['sj-toggle-side']) els['sj-toggle-side'].title = '收起笔记列表';
+      // 宽度变了：纸要重新铺满、代码块底色层要重新贴一次
+      if (typeof growTa === 'function') setTimeout(growTa, 60);
+      if (typeof paintHl === 'function') setTimeout(paintHl, 90);
+    });
     if ($('#sj-blank-new')) $('#sj-blank-new').addEventListener('click', startNewNote);
     if ($('#sj-wel-folder')) $('#sj-wel-folder').addEventListener('click', function () { createFolder(''); });
     if ($('#sj-wel-recent')) $('#sj-wel-recent').addEventListener('click', function (e) {
@@ -4675,7 +4918,21 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     els['sj-note-input'].addEventListener('input', function (e) {
       els['sj-count'].textContent = e.target.value.length + ' 字';
       growTa();
+      paintHl();
       scheduleSave();
+    });
+    // 点到哪段代码块里，那一整块就加底色亮起来（提示「这是块内容」）
+    els['sj-note-input'].addEventListener('click', function () { paintHl(); markHlCaret(); });
+    els['sj-note-input'].addEventListener('keyup', markHlCaret);
+    els['sj-note-input'].addEventListener('select', markHlCaret);
+    // 窗口拉宽、侧栏收起展开后，文字框宽度会变，底色层要跟着重新对齐
+    window.addEventListener('resize', function () {
+      if (state.mode === 'edit') paintHl();
+    });
+    // 文字框内部一旦被浏览器滚出偏移（量高度、聚焦光标都可能），顶端那几行就再也滚不回来了。
+    // 这里兜一道：只要它想内部滚，立刻压回 0，滚动一律交给外层那张纸。
+    els['sj-note-input'].addEventListener('scroll', function () {
+      if (this.scrollTop !== 0) this.scrollTop = 0;
     });
     els['sj-note-input'].addEventListener('keydown', function (e) {
       if (e.key === 'Tab') {
@@ -4923,11 +5180,23 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
         return;
       }
       if (e.target.closest('[data-web-ok]')) { doInsertWeb(); return; }
+      if (e.target.closest('[data-code-ok]')) { doInsertCode(); return; }
       if (e.target.closest('[data-link-ok]')) { doInsertLink(); return; }
       if (e.target.closest('[data-img-upload]')) { closePop(); pickImage(); return; }
       if (e.target.closest('[data-img-url-ok]')) { doInsertImageUrl(); return; }
     });
     document.addEventListener('click', function (e) {
+      // 点纸下半截的空白也能接着写：把光标放到文末
+      var paperEl = e.target && e.target.closest ? e.target.closest('.sj-paper') : null;
+      if (paperEl) {
+        var inp = els['sj-note-input'];
+        if (inp && !inp.hidden && e.target !== inp && !inp.contains(e.target)) {
+          inp.focus();
+          var end = inp.value.length;
+          try { inp.setSelectionRange(end, end); } catch (err) {}
+          growTa();
+        }
+      }
       if (!els['sj-pop'] || !els['sj-pop'].classList.contains('sj-open')) return;
       if (els['sj-pop'].contains(e.target)) return;
       if (e.target.closest && e.target.closest('#sj-toolbar')) return;
@@ -4974,6 +5243,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       var hidden = els['sj-note-panel'].classList.toggle('sj-noside');
       this.title = hidden ? '展开笔记列表' : '收起笔记列表';
       try { LSX.setItem(SIDE_LS, hidden ? '1' : '0'); } catch (e) {}
+      if (typeof growTa === 'function') setTimeout(growTa, 60);
+      if (typeof paintHl === 'function') setTimeout(paintHl, 90);
     });
 
     if (els['sj-side-close']) els['sj-side-close'].addEventListener('click', function () { setSide(false); });
