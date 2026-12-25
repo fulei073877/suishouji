@@ -426,6 +426,8 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
     // 平时不铺底色；点到哪一块，那一块整块加深（不再加左侧竖条）
     '.sj-hl>div.sj-hl-ons{background:rgba(108,140,255,.20);}',
     '.sj-dark .sj-hl>div.sj-hl-ons{background:rgba(124,156,255,.26);}',
+    // 预览态这张纸不产生盒子，底色层如果还亮着会按面板坐标漂出一块色斑：非编辑态一律收掉
+    '.sj-body:not(.sj-editing) .sj-hl{display:none !important;}',
     '.sj-body.sj-editing #sj-note-input{display:block;width:100%;height:auto;min-height:1.75em;overflow:hidden;',
     'touch-action:pan-y;-webkit-user-select:text;position:relative;z-index:1;}',
     // 分块视图下原文字框只当数据源，别再占地方
@@ -2107,6 +2109,12 @@ var LOGO_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimH
       // 再兜两次：刚切进编辑态那一瞬间布局可能还没算好，晚一步补画
       setTimeout(paintHl, 80);
       setTimeout(function () { growTaNow(); paintHl(); }, 240);
+    } else {
+      // 回预览：把编辑态的代码块底色层收干净。纸在预览态是 display:contents，
+      // 层上的 div 会按面板坐标整体漂到别处，看着就像凭空多出一块色斑
+      var hlPrev = document.getElementById('sj-hl');
+      if (hlPrev) { hlPrev.innerHTML = ''; hlPrev.style.display = 'none'; }
+      hlSig = '';
     }
     els['sj-toolbar'].style.display = editing ? '' : 'none';
     // 编辑与预览合并成一个按钮：预览态显示「编辑」，编辑态显示「完成」（电脑、手机一致）
